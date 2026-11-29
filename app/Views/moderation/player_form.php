@@ -66,9 +66,9 @@ $canEdit = $canEdit ?? true;
         </div>
         <div class="form-actions">
             <div class="form-action-btn">
-                <button type="submit" class="btn-form-primary">Сохранить</button>
+                <button type="submit" class="btn btn-primary">Сохранить</button>
                 <a href="<?= url('/moderation/players') . (!empty($item['id']) ? '?id='.(int)$item['id'] : '') ?>"
-                   class="btn-form-secondary">Отмена</a>
+                   class="btn btn-secondary">Отмена</a>
             </div>
         </div>
     </form>

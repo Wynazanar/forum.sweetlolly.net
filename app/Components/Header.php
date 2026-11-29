@@ -3,6 +3,7 @@ namespace App\Components;
 
 use App\Services\AuthService;
 use App\Models\Role;
+use App\Components\Notify;
 
 class Header
 {
@@ -50,8 +51,8 @@ class Header
 
                         <?php if ($isAdminBtnVisible): ?>
                             <a href="<?= url('/moderation/') ?>" title="Панель модерации" aria-label="Панель модерации">
-                                <svg width="20" height="20" fill="currentColor" viewBox="0 0 24 24" >
-                                    <path d="M5 3a2 2 0 1 0 0 4 2 2 0 1 0 0-4m7 0a2 2 0 1 0 0 4 2 2 0 1 0 0-4m7 0a2 2 0 1 0 0 4 2 2 0 1 0 0-4M5 10a2 2 0 1 0 0 4 2 2 0 1 0 0-4m7 0a2 2 0 1 0 0 4 2 2 0 1 0 0-4m7 0a2 2 0 1 0 0 4 2 2 0 1 0 0-4M5 17a2 2 0 1 0 0 4 2 2 0 1 0 0-4m7 0a2 2 0 1 0 0 4 2 2 0 1 0 0-4m7.33 0a2 2 0 1 0 0 4 2 2 0 1 0 0-4"></path>
+                                <svg  xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" viewBox="0 0 24 24" >
+                                    <rect width="8" height="8" x="13" y="3" rx="1.5" ry="1.5"></rect><rect width="8" height="18" x="3" y="3" rx="1.5" ry="1.5"></rect><rect width="8" height="8" x="13" y="13" rx="1.5" ry="1.5"></rect>
                                 </svg>
                             </a>
                         <?php endif; ?>
@@ -59,8 +60,8 @@ class Header
                         <div class="header-separator"></div>
                         
                         <?php if ($loggedIn): ?>
-                            <!-- ?= Notify::make() ?> -->
-                            
+                            <?= Notify::make() ?>
+
                             <div class="user user-logged">
                                 <a class="user-logg-a"
                                    href="<?= url('/profile/'.rawurlencode($nickname)) ?>">

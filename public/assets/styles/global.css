@@ -27,6 +27,7 @@
     --surface-2: #fbf9ff;              /* card2 / ui-surface-2 */
     --surface-3: #fbf7ff;              /* ui-surface-2 alt */
     --surface-soft: #fafafa;           /* profile cards */
+    --post-bg: #FBF8FF;
 
     /* ===== Borders ===== */
     --border: rgba(81, 42, 126, 0.18);
@@ -190,6 +191,11 @@ body {
     color: var(--text);
 }
 
+body,
+body * {
+  transition: all 0.35s ease
+}
+
 .container {
     max-width: 1140px;
     width: 100%;
@@ -238,11 +244,33 @@ body {
     padding: 10px;
 }
 
+.notify-dropdown-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
 .notify-dropdown-title {
     font-weight: 700;
     font-size: 14px;
-    margin-bottom: 8px;
     color: var(--text);
+}
+
+.notify-mark-all {
+    border: 0;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    cursor: pointer;
+    padding: 2px 4px;
+    border-radius: 6px;
+}
+
+.notify-mark-all:hover {
+    color: var(--text);
+    background: var(--surface-2);
 }
 
 .notify-empty {
@@ -259,6 +287,22 @@ body {
 
 .notify-item.unread {
     background: var(--surface-2);
+}
+
+.notify-item-link {
+    color: var(--text);
+    text-decoration: none;
+    display: block;
+}
+
+.notify-item-link:hover {
+    text-decoration: underline;
+}
+
+.notify-item-meta {
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 4px;
 }
 
 .notify-item-actions {
@@ -284,6 +328,26 @@ body {
 .notify-reject {
     background: var(--danger-bg);
     color: var(--danger);
+}
+
+.notify-claim {
+    border: 0;
+    border-radius: 8px;
+    padding: 4px 10px;
+    cursor: pointer;
+    font-size: 12px;
+    background: var(--surface-2, #eee);
+    color: var(--text);
+    font-weight: 600;
+}
+
+.notify-claim:hover {
+    filter: brightness(0.95);
+}
+
+.notify-claim:disabled {
+    opacity: 0.6;
+    cursor: wait;
 }
 
 
@@ -1544,4 +1608,34 @@ body.dark .footer-top::after {
     .sub-header-nav {
         gap: 12px 16px;
     }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+.text-muted {
+    color: var(--muted);
+}
+
+
+
+
+
+
+select,
+input {
+    width: 100%;
+    height: 100%;
+    user-select: none;
+    outline: none;
 }

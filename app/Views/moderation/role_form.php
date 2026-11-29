@@ -76,8 +76,8 @@ $isSystem = $mode === 'edit' && in_array($item['name'] ?? '', ['user', 'moderato
             <div class="form-actions">
                 <h3>Сохранение</h3>
                 <div class="form-action-btn">
-                    <button type="submit" class="btn-form-primary"><?= $mode === 'edit' ? 'Сохранить' : 'Создать роль' ?></button>
-                    <a href="<?= url('/moderation/roles') ?>" class="btn-form-secondary">Отмена</a>
+                    <button type="submit" class="btn btn-primary"><?= $mode === 'edit' ? 'Сохранить' : 'Создать роль' ?></button>
+                    <a href="<?= url('/moderation/roles') ?>" class="btn btn-secondary">Отмена</a>
                 </div>
             </div>
         </form>

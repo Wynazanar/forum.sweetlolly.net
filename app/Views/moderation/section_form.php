@@ -159,10 +159,10 @@
                 <h3>Сохранение</h3>
                 <p id="form-notes"></p>
                 <div class="form-action-btn">
-                    <button type="submit" class="btn-form-primary">
+                    <button type="submit" class="btn btn-primary">
                         <?= $mode === 'edit' ? 'Сохранить изменения' : 'Создать раздел' ?>
                     </button>
-                    <a href="<?= url('/moderation/sections') ?>" class="btn-form-secondary">Отмена</a>
+                    <a href="<?= url('/moderation/sections') ?>" class="btn btn-secondary">Отмена</a>
                 </div>
                 <p style="color: var(--muted); font-size: 11px;">
                     Обязательные поля отмечены *. 

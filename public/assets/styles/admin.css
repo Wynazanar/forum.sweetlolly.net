@@ -21,8 +21,9 @@ body::before {
     position: fixed;
     inset: 0;
     background-image: url('/forum.sweetlolly.net/public/assets/resources/admin.webp');
+    /* background-image: url('/forum.sweetlolly.net/public/assets/resources/admin.png'); */
     background-position: center;
-    background-repeat: repeat;
+    background-repeat: repeat-y;
     opacity: 0.45;
     pointer-events: none;
     z-index: -1;
@@ -790,6 +791,7 @@ html.dark .log-role-admin,
     display: grid;
     width: 100%;
     gap: 8px;
+    margin-bottom: 10px;
 }
 
 .form-group label {
@@ -1419,3 +1421,12 @@ html.dark .log-role-admin,
     color: var(--accent-deep);
     font-weight: 500;
 }
+
+
+
+
+
+
+
+
+

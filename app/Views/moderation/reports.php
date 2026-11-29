@@ -20,7 +20,7 @@
             'thread' => 'Тема',
             'user'   => 'Игрок',
         ];
-        $canResolve = $canResolve ?? AuthService::can('resolve_report');
+        $canResolve = $canResolve ?? AuthService::canResolveReports();
         $messages   = $messages ?? [];
 
         $columns = [
@@ -66,9 +66,12 @@
                 ],
             ],
             [
-                'key'   => 'created_at',
-                'label' => 'Дата',
-                'type'  => 'datetime',
+                'key'    => 'created_at',
+                'label'  => 'Дата',
+                'type'   => 'datetime',
+                'render' => function (array $row): string {
+                    return "<p style='font-size:12px;'>".$row['created_at']."</p>";
+                },
             ],
         ];
 
@@ -298,8 +301,9 @@
 
             <aside class="log-detail-card report-detail">
                 <?php if (empty($selected)): ?>
-                    <div class="empty-detail">
-                        <p>Выберите репорт, чтобы посмотреть подробности и действия</p>
+                    <div class="detail-note">
+                        <h3 style="margin:0 0 12px;font-size:18px;font-weight:700;">Карточка жалобы</h3>
+                        <p class="text-muted" style="font-size: 13px;">Выберите жалобу, чтобы посмотреть подробности и действия.</p>
                     </div>
                 <?php else:
                     $status = $selected['status'] ?? 'pending';

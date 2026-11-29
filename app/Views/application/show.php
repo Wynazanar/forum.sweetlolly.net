@@ -144,8 +144,8 @@ function app_render_field(array $q, array $old, array $errors): string {
 <style>
 .app-page { max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; }
 .app-card {
-    background: var(--card-bg, #1a1a1f);
-    border: 1px solid var(--border, #2a2a32);
+    background: var(--surface);
+    border: 1px solid var(--border);
     border-radius: 12px;
     padding: 24px;
 }
@@ -158,7 +158,7 @@ function app_render_field(array $q, array $old, array $errors): string {
 .app-section + .app-section {
     margin-top: 32px;
     padding-top: 28px;
-    border-top: 1px solid var(--border, #2a2a32);
+    border-top: 1px solid var(--border);
 }
 .app-section:last-child {
     padding-bottom: 0;
@@ -196,7 +196,7 @@ function app_render_field(array $q, array $old, array $errors): string {
 .app-field textarea {
     width: 100%; padding: 10px 12px; border-radius: 8px;
     border: 1px solid var(--border, #2a2a32);
-    background: var(--input-bg, #121216); color: inherit; font: inherit;
+    background: var(--surface); color: inherit; font: inherit;
 }
 .app-field textarea { min-height: 100px; resize: vertical; height: 100%; }
 .app-field .error { color: #f85149; font-size: 12px; }

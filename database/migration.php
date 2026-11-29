@@ -170,14 +170,28 @@ try {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
     $sql[] = "CREATE TABLE IF NOT EXISTS notifications (
-        id          BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-        user_id     BIGINT UNSIGNED NOT NULL,
-        type        VARCHAR(50) NOT NULL,
-        data        JSON NOT NULL,
-        is_read     TINYINT(1) NOT NULL DEFAULT 0,
-        created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
-        INDEX (user_id, is_read, created_at)
+        id                BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        user_id           BIGINT UNSIGNED NULL,
+        target_permission VARCHAR(64) NULL,
+        type              VARCHAR(50) NOT NULL,
+        data              JSON NOT NULL,
+        related_type      VARCHAR(50) NULL,
+        related_id        BIGINT UNSIGNED NULL,
+        is_dismissed      TINYINT(1) NOT NULL DEFAULT 0,
+        claimed_by        BIGINT UNSIGNED NULL,
+        claimed_at        TIMESTAMP NULL,
+        created_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        INDEX idx_user_active (user_id, is_dismissed, created_at),
+        INDEX idx_perm_active (target_permission, is_dismissed, created_at),
+        INDEX idx_related (related_type, related_id)
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
+
+    $sql[] = "CREATE TABLE IF NOT EXISTS notification_reads (
+        notification_id BIGINT UNSIGNED NOT NULL,
+        user_id         BIGINT UNSIGNED NOT NULL,
+        read_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (notification_id, user_id),
+        INDEX (user_id, read_at)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci";
 
     $sql[] = "CREATE TABLE IF NOT EXISTS activity_logs (
@@ -773,15 +787,14 @@ try {
     $notifCount = (int) $pdo->query('SELECT COUNT(*) FROM notifications')->fetchColumn();
     if ($notifCount === 0) {
         $notifications = [
-            [3, 'reply', json_encode(['thread_id' => 3, 'post_id' => 14, 'from_user_id' => 5, 'message' => 'ответил в теме «Кто онлайн вечером?»']), 0],
-            [3, 'reaction', json_encode(['post_id' => 9, 'from_user_id' => 4, 'type' => 'like']), 0],
-            [4, 'reply', json_encode(['thread_id' => 4, 'post_id' => 20, 'from_user_id' => 2, 'message' => 'ответил в теме «Любимые моды»']), 1],
-            [6, 'reply', json_encode(['thread_id' => 6, 'post_id' => 25, 'from_user_id' => 1, 'message' => 'Админ предложил взять постройку в новости']), 0],
-            [5, 'reply', json_encode(['thread_id' => 5, 'post_id' => 18, 'from_user_id' => 2, 'message' => 'Модератор ответил на ваш вопрос']), 1],
-            [1, 'report', json_encode(['report_id' => 1, 'message' => 'Новая жалоба на рассмотрении']), 0],
-            [7, 'friend_request', json_encode(['from_user_id' => 3, 'message' => 'Alex хочет добавить вас в друзья']), 0],
+            // personal
+            [3, null, 'post_reply', json_encode(['thread_id' => 3, 'from' => 'Player5', 'message' => 'Player5 ответил в теме «Кто онлайн вечером?»', 'url' => '/forums/3'], JSON_UNESCAPED_UNICODE), 'thread', 3],
+            [7, null, 'friend_request', json_encode(['from_user_id' => 3, 'from' => 'Alex', 'message' => 'Alex хочет добавить вас в друзья', 'url' => '/profile/Alex'], JSON_UNESCAPED_UNICODE), 'friendship', 3],
+            // group by permission
+            [null, 'applications.review', 'application_new', json_encode(['application_id' => 1, 'from' => 'Demo', 'message' => 'Новая заявка: Пример от Demo', 'url' => '/moderation/applications/show/1'], JSON_UNESCAPED_UNICODE), 'application', 1],
+            [null, 'resolve_report', 'report_new', json_encode(['report_id' => 3, 'from' => 'Player6', 'message' => 'Новый репорт от Player6', 'url' => '/moderation/reports?id=3'], JSON_UNESCAPED_UNICODE), 'report', 3],
         ];
-        $stmt = $pdo->prepare('INSERT INTO notifications (user_id, type, data, is_read) VALUES (?, ?, ?, ?)');
+        $stmt = $pdo->prepare('INSERT INTO notifications (user_id, target_permission, type, data, related_type, related_id) VALUES (?, ?, ?, ?, ?, ?)');
         foreach ($notifications as $n) {
             $stmt->execute($n);
         }

@@ -226,4 +226,96 @@ class Thread extends Model
         }
         return $slug;
     }
+
+    /**
+     * Последние обсуждения для главной.
+     */
+    public function findRecentPublic(int $limit = 8): array
+    {
+        return $this->findMany(
+            "SELECT t.id, t.title, t.slug, t.posts_count, t.views, t.last_post_at, t.created_at,
+                    t.is_sticky, t.is_locked,
+                    c.title AS category_title, c.slug AS category_slug,
+                    u.username AS author_name, u.avatar AS author_avatar,
+                    lu.username AS last_author
+             FROM threads t
+             JOIN categories c ON c.id = t.category_id
+             JOIN users u ON u.id = t.user_id
+             LEFT JOIN posts lp ON lp.id = t.last_post_id
+             LEFT JOIN users lu ON lu.id = lp.user_id
+             WHERE COALESCE(t.status, 'published') = 'published'
+               AND COALESCE(t.is_hidden, 0) = 0
+             ORDER BY t.is_sticky DESC, COALESCE(t.last_post_at, t.created_at) DESC
+             LIMIT ?",
+            [$limit]
+        );
+    }
+
+    /**
+     * Последний пост в разделе (для списка категорий).
+     */
+    public function lastInCategory(int $categoryId): ?array
+    {
+        return $this->findOne(
+            "SELECT t.title, t.slug, t.last_post_at,
+                    u.username AS author_name
+             FROM threads t
+             LEFT JOIN posts p ON p.id = t.last_post_id
+             LEFT JOIN users u ON u.id = COALESCE(p.user_id, t.user_id)
+             WHERE t.category_id = ?
+               AND COALESCE(t.status, 'published') = 'published'
+               AND COALESCE(t.is_hidden, 0) = 0
+             ORDER BY COALESCE(t.last_post_at, t.created_at) DESC
+             LIMIT 1",
+            [$categoryId]
+        );
+    }
+
+    public function countPublished(): int
+    {
+        $row = $this->findOne(
+            "SELECT COUNT(*) AS c FROM threads
+             WHERE COALESCE(status,'published') = 'published' AND COALESCE(is_hidden,0)=0"
+        );
+        return (int)($row['c'] ?? 0);
+    }
+
+    /**
+     * Темы раздела (пагинация). Лёгкий SELECT без постов.
+     */
+    public function findPublicByCategory(int $categoryId, int $page = 1, int $perPage = 20): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min(50, $perPage));
+        $offset = ($page - 1) * $perPage;
+
+        return $this->findMany(
+            "SELECT t.id, t.title, t.slug, t.posts_count, t.views,
+                    t.is_sticky, t.is_locked, t.last_post_at, t.created_at,
+                    u.username AS author_name,
+                    lu.username AS last_author
+             FROM threads t
+             JOIN users u ON u.id = t.user_id
+             LEFT JOIN posts lp ON lp.id = t.last_post_id
+             LEFT JOIN users lu ON lu.id = lp.user_id
+             WHERE t.category_id = ?
+               AND COALESCE(t.status, 'published') = 'published'
+               AND COALESCE(t.is_hidden, 0) = 0
+             ORDER BY t.is_sticky DESC, COALESCE(t.last_post_at, t.created_at) DESC
+             LIMIT ? OFFSET ?",
+            [$categoryId, $perPage, $offset]
+        );
+    }
+
+    public function countPublicByCategory(int $categoryId): int
+    {
+        $row = $this->findOne(
+            "SELECT COUNT(*) AS c FROM threads
+             WHERE category_id = ?
+               AND COALESCE(status, 'published') = 'published'
+               AND COALESCE(is_hidden, 0) = 0",
+            [$categoryId]
+        );
+        return (int)($row['c'] ?? 0);
+    }
 }

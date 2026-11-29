@@ -3,16 +3,33 @@ use Core\Route;
 
 return [
     new Route('/', 'main', 'index'),
+    new Route('/section/:slug', 'section', 'show'),
 
     new Route('/login',        'auth', 'loginForm'),
     new Route('/login/submit', 'auth', 'login'),
     new Route('/logout',       'auth', 'logout'),
 
+    // Уведомления API
+    new Route('/api/notifications',          'notification', 'index'),
+    new Route('/api/notifications/opened',   'notification', 'opened'),
+    new Route('/api/notifications/read',     'notification', 'readOne'),
+    new Route('/api/notifications/claim',    'notification', 'claim'),
+
+    // Друзья
+    new Route('/friends/accept', 'friend', 'accept'),
+    new Route('/friends/reject', 'friend', 'reject'),
+
     new Route('/attachments/upload', 'attachment', 'upload'),
     new Route('/attachments/:id/download', 'attachment', 'download'),
 
+    new Route('/forums/new', 'thread', 'createForm'),
+    new Route('/forums/create', 'thread', 'store'),
     new Route('/forums/:thread', 'thread', 'show'),
     new Route('/forums/:thread/reply', 'thread', 'reply'),
+    new Route('/forums/:thread/react', 'thread', 'react'),
+    new Route('/forums/:thread/report', 'thread', 'report'),
+    new Route('/forums/:thread/edit', 'thread', 'edit'),
+    new Route('/forums/:thread/subscribe', 'thread', 'subscribe'),
 
     // ===== Публичные заявки (для игроков) =====
     new Route('/applications',              'application', 'publicList'),

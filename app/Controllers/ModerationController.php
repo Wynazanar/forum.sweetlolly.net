@@ -30,8 +30,7 @@ class ModerationController extends Controller
             // ['id' => 'overview',     'title' => 'Обзор',      'href' => url('/moderation/overview'),     'permission' => null],
             ['id' => 'players',      'title' => 'Игроки',     'href' => url('/moderation/players'),      'permission' => 'players.view'],
             ['id' => 'roles',        'title' => 'Роли',       'href' => url('/moderation/roles'),        'permission' => 'manage_roles'],
-            ['id' => 'complaints',   'title' => 'Жалобы',     'href' => url('/moderation/complaints'),   'permission' => 'resolve_report'],
-            ['id' => 'reports',      'title' => 'Репорты',    'href' => url('/moderation/reports'),      'permission' => 'resolve_report'],
+            ['id' => 'reports',      'title' => 'Репорты',    'href' => url('/moderation/reports'),      'permission' => 'reports.view'],
             ['id' => 'applications', 'title' => 'Заявки',     'href' => url('/moderation/applications'), 'permission' => 'applications.view'],
             ['id' => 'sections',     'title' => 'Разделы',    'href' => url('/moderation/sections'),     'permission' => 'manage_categories'],
             ['id' => 'topics',       'title' => 'Темы',       'href' => url('/moderation/topics'),       'permission' => 'threads.view_mod'],
@@ -130,14 +129,32 @@ class ModerationController extends Controller
         $selectedId = (int)($_GET['id'] ?? 0);
         $selected   = $selectedId > 0 ? $reportModel->findById($selectedId) : null;
 
+        // схема + сообщения диалога
+        try {
+            $reportModel->ensureSchema();
+        } catch (\Throwable $e) {
+            // ignore
+        }
+
+        $messages = [];
+        if ($selected) {
+            try {
+                $messages = (new \App\Models\ReportMessage())->findByReport((int)$selected['id'], true);
+            } catch (\Throwable $e) {
+                $messages = [];
+            }
+        }
+
         $data['items']             = $list['items'];
         $data['total']             = $list['total'];
         $data['page']              = $list['page'];
         $data['pages']             = $list['pages'];
         $data['selected']          = $selected;
+        $data['messages']          = $messages;
         $data['filters']           = $filters;
         $data['statusOptions']     = $reportModel->getStatusOptions();
         $data['targetTypeOptions'] = $reportModel->getTargetTypeOptions();
+        $data['canResolve']        = AuthService::canResolveReports();
     }
 
     // =========================================================
@@ -448,7 +465,7 @@ class ModerationController extends Controller
             'canLock' => AuthService::can('discussions.lock') && $threadRankAllowed,
             'canHide' => AuthService::can('discussions.hide') && $threadRankAllowed,
             'canCreateThread' => AuthService::can('create_thread'),
-            'canResolve' => AuthService::can('resolve_report'),
+            'canResolve' => AuthService::canResolveReports(),
         ];
     }
 

@@ -209,10 +209,10 @@ $table = AdminTable::make(
                     <form method="post" action="<?= url('/moderation/topics/sticky/' . $tid) ?>">
                         <?php if (empty($s['is_sticky'])): ?>
                             <input type="hidden" name="sticky" value="1">
-                            <button type="submit" class="btn btn-outline" style="width:100%;">Закрепить</button>
+                            <button type="submit" >Закрепить</button>
                         <?php else: ?>
                             <input type="hidden" name="sticky" value="0">
-                            <button type="submit" class="btn btn-outline" style="width:100%;">Открепить</button>
+                            <button type="submit" >Открепить</button>
                         <?php endif; ?>
                     </form>
                     <?php endif; ?>
@@ -221,10 +221,10 @@ $table = AdminTable::make(
                     <form method="post" action="<?= url('/moderation/topics/lock/' . $tid) ?>">
                         <?php if (empty($s['is_locked'])): ?>
                             <input type="hidden" name="locked" value="1">
-                            <button type="submit" class="btn btn-outline" style="width:100%;">Закрыть</button>
+                            <button type="submit" >Закрыть</button>
                         <?php else: ?>
                             <input type="hidden" name="locked" value="0">
-                            <button type="submit" class="btn btn-outline" style="width:100%;">Открыть</button>
+                            <button type="submit" >Открыть</button>
                         <?php endif; ?>
                     </form>
                     <?php endif; ?>
@@ -243,7 +243,7 @@ $table = AdminTable::make(
                                 </option>
                             <?php endforeach; ?>
                         </select>
-                        <button type="submit" class="btn btn-outline" style="width:100%;">Перенести</button>
+                        <button type="submit" >Перенести</button>
                     </form>
                     <?php endif; ?>
 
@@ -251,7 +251,7 @@ $table = AdminTable::make(
                     <form method="post" action="<?= url('/moderation/topics/hide/' . $tid) ?>"
                           onsubmit="return confirm('Скрыть тему из публичного списка?');">
                         <input type="hidden" name="hidden" value="<?= empty($s['is_hidden']) ? '1' : '0' ?>">
-                        <button type="submit" class="btn btn-outline <?= empty($s['is_hidden']) ? 'btn-danger' : '' ?>" style="width:100%;">
+                        <button type="submit" >
                             <?= empty($s['is_hidden']) ? 'Скрыть' : 'Показать' ?>
                         </button>
                     </form>
@@ -260,11 +260,11 @@ $table = AdminTable::make(
                     <?php if ($canModerate && ($s['status'] ?? '') === 'pending'): ?>
                         <form method="post" action="<?= url('/moderation/topics/moderate/' . $tid) ?>">
                             <input type="hidden" name="status" value="published">
-                            <button type="submit" class="btn btn-success" style="width:100%;">Одобрить</button>
+                            <button type="submit" >Одобрить</button>
                         </form>
                         <form method="post" action="<?= url('/moderation/topics/moderate/' . $tid) ?>">
                             <input type="hidden" name="status" value="rejected">
-                            <button type="submit" class="btn btn-danger" style="width:100%;"
+                            <button type="submit" 
                                     onclick="return confirm('Отклонить тему?');">Отклонить</button>
                         </form>
                     <?php endif; ?>

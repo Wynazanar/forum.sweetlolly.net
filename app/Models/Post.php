@@ -16,11 +16,14 @@ class Post extends Model
                 u.username,
                 u.avatar,
                 u.role_id,
+                u.posts_count AS user_posts_count,
+                r.name AS role_name,
                 rp.content AS reply_to_content,
                 ru.username AS reply_to_username
              FROM posts p
              JOIN users u ON u.id = p.user_id
              JOIN threads t ON t.id = p.thread_id
+             LEFT JOIN roles r ON r.id = u.role_id
              LEFT JOIN posts rp ON rp.id = p.reply_to_post_id
              LEFT JOIN users ru ON ru.id = rp.user_id
              WHERE t.slug = ?
@@ -30,29 +33,146 @@ class Post extends Model
         );
     }
 
+    public function findById(int $id): ?array
+    {
+        return $this->findOne(
+            'SELECT p.*, u.username FROM posts p JOIN users u ON u.id = p.user_id WHERE p.id = ? LIMIT 1',
+            [$id]
+        );
+    }
+
+    public function bumpViews(int $threadId): void
+    {
+        $this->execute('UPDATE threads SET views = views + 1 WHERE id = ?', [$threadId]);
+    }
+
     /**
-     * Строим дерево постов (родитель → дети)
+     * Дерево постов с вложенностью максимум 2 уровня.
+     *
+     * depth 0 — корень
+     * depth 1 — ответ на корень
+     * depth 2 — ответ на ответ
+     * глубже → вешаем на ближайшего предка depth 1 (плоско на 2-м уровне),
+     * reply_to_* сохраняем для подписи «→ Nick».
      */
     public function buildTree(array $posts): array
     {
         $indexed = [];
-        $tree = [];
-
-        // Сначала индексируем все посты
         foreach ($posts as $post) {
             $post['children'] = [];
-            $indexed[$post['id']] = $post;
+            $indexed[(int)$post['id']] = $post;
         }
 
-        // Раскладываем по родителям
+        $tree = [];
+        $nodeRefs = [];   // id => &post in tree structure
+        $depthMap = [];   // id => depth
+        $parentMap = [];  // id => parent id in tree (after clamp)
+
         foreach ($indexed as $id => &$post) {
-            if (!empty($post['reply_to_post_id']) && isset($indexed[$post['reply_to_post_id']])) {
-                $indexed[$post['reply_to_post_id']]['children'][] = &$post;
-            } else {
+            $rawParent = !empty($post['reply_to_post_id']) ? (int)$post['reply_to_post_id'] : 0;
+
+            if ($rawParent <= 0 || !isset($indexed[$rawParent])) {
+                $post['children'] = [];
+                $tree[] = &$post;
+                $nodeRefs[$id] = &$post;
+                $depthMap[$id] = 0;
+                $parentMap[$id] = 0;
+                continue;
+            }
+
+            // Родитель ещё может не быть в nodeRefs — отложим
+            $post['_raw_parent'] = $rawParent;
+        }
+        unset($post);
+
+        // Несколько проходов, пока не разложим всех (порядок в теме = created_at ASC обычно)
+        $pending = true;
+        $guard = 0;
+        while ($pending && $guard++ < 100) {
+            $pending = false;
+            foreach ($indexed as $id => &$post) {
+                if (!isset($post['_raw_parent'])) {
+                    continue;
+                }
+                $rawParent = (int)$post['_raw_parent'];
+                if (!isset($nodeRefs[$rawParent])) {
+                    $pending = true;
+                    continue;
+                }
+
+                $attachId = $rawParent;
+                $parentDepth = (int)$depthMap[$rawParent];
+
+                // Уже depth 2 у родителя → не углубляем, ищем предка с depth 1
+                if ($parentDepth >= 2) {
+                    $climb = $rawParent;
+                    $climbGuard = 0;
+                    while ($climbGuard++ < 50) {
+                        $pId = (int)($parentMap[$climb] ?? 0);
+                        if ($pId <= 0 || !isset($depthMap[$pId])) {
+                            break;
+                        }
+                        if ($depthMap[$pId] === 1) {
+                            $attachId = $pId;
+                            break;
+                        }
+                        if ($depthMap[$pId] === 0) {
+                            $attachId = $climb; // sibling under root's child path
+                            break;
+                        }
+                        $climb = $pId;
+                    }
+                }
+
+                $newDepth = (int)$depthMap[$attachId] + 1;
+                if ($newDepth > 2) {
+                    // safety clamp
+                    $newDepth = 2;
+                    // attach under depth-1 ancestor of attachId
+                    $climb = $attachId;
+                    while (isset($depthMap[$climb]) && $depthMap[$climb] > 1) {
+                        $climb = (int)($parentMap[$climb] ?? 0);
+                        if ($climb <= 0) break;
+                    }
+                    if ($climb > 0 && isset($nodeRefs[$climb])) {
+                        $attachId = $climb;
+                        $newDepth = (int)$depthMap[$attachId] + 1;
+                    }
+                }
+
+                $post['children'] = [];
+                $nodeRefs[$attachId]['children'][] = &$post;
+                $nodeRefs[$id] = &$post;
+                $depthMap[$id] = $newDepth;
+                $parentMap[$id] = $attachId;
+                unset($post['_raw_parent']);
+            }
+            unset($post);
+        }
+
+        // Хвосты без родителя (битые reply_to) — в корень
+        foreach ($indexed as $id => &$post) {
+            if (isset($post['_raw_parent'])) {
+                unset($post['_raw_parent']);
+                $post['children'] = [];
                 $tree[] = &$post;
             }
         }
         unset($post);
+
+        $sortChildren = static function (&$nodes) use (&$sortChildren) {
+            if (!$nodes) return;
+            usort($nodes, static function ($a, $b) {
+                return strcmp((string)($a['created_at'] ?? ''), (string)($b['created_at'] ?? ''));
+            });
+            foreach ($nodes as &$n) {
+                if (!empty($n['children'])) {
+                    $sortChildren($n['children']);
+                }
+            }
+            unset($n);
+        };
+        $sortChildren($tree);
 
         return $tree;
     }
@@ -139,14 +259,21 @@ class Post extends Model
         );
     }
 
-    public function updateContent(int $postId, string $content, array $blocks, string $html, string $status = 'published'): bool
-    {
+    public function updateContent(
+        int $postId,
+        string $content,
+        array $blocks,
+        string $html,
+        string $status = 'published',
+        ?int $editedBy = null
+    ): bool {
         $this->execute(
             "UPDATE posts SET
                 content = ?,
                 content_html = ?,
                 content_blocks = ?,
                 status = ?,
+                edited_by = ?,
                 updated_at = NOW()
              WHERE id = ?",
             [
@@ -154,6 +281,7 @@ class Post extends Model
                 $html,
                 json_encode($blocks, JSON_UNESCAPED_UNICODE),
                 $status,
+                $editedBy,
                 $postId,
             ]
         );

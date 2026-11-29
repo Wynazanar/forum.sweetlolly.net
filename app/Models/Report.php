@@ -301,4 +301,77 @@ class Report extends Model
         return (bool)$row;
     }
 
+
+    /**
+     * Гарантирует наличие needs_info в ENUM и таблицы report_messages.
+     */
+    /**
+     * Создать репорт от игрока (post / thread / user).
+     */
+    public function createReport(
+        int $reporterId,
+        string $targetType,
+        int $targetId,
+        string $reason,
+        ?string $description = null
+    ): int {
+        $allowed = ['post', 'thread', 'user'];
+        if (!in_array($targetType, $allowed, true)) {
+            throw new \InvalidArgumentException('Bad target_type');
+        }
+        $reason = mb_substr(trim($reason), 0, 255);
+        if ($reason === '') {
+            throw new \InvalidArgumentException('Empty reason');
+        }
+        $description = $description !== null ? trim($description) : null;
+        if ($description === '') {
+            $description = null;
+        }
+
+        $this->execute(
+            'INSERT INTO reports (reporter_id, target_type, target_id, reason, description, status)
+             VALUES (?, ?, ?, ?, ?, \'pending\')',
+            [$reporterId, $targetType, $targetId, $reason, $description]
+        );
+        return (int)$this->lastInsertId();
+    }
+
+    public function ensureSchema(): void
+    {
+        static $done = false;
+        if ($done) {
+            return;
+        }
+        $done = true;
+
+        try {
+            $this->execute(
+                "ALTER TABLE reports
+                 MODIFY COLUMN status ENUM('pending','needs_info','resolved','rejected')
+                 NOT NULL DEFAULT 'pending'"
+            );
+        } catch (\Throwable $e) {
+            // уже применено / нет прав — ок
+        }
+
+        try {
+            $this->execute(
+                "CREATE TABLE IF NOT EXISTS report_messages (
+                    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+                    report_id BIGINT UNSIGNED NOT NULL,
+                    user_id BIGINT UNSIGNED NOT NULL,
+                    body TEXT NOT NULL,
+                    is_internal TINYINT(1) NOT NULL DEFAULT 0,
+                    kind VARCHAR(32) NOT NULL DEFAULT 'message',
+                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    INDEX (report_id, created_at),
+                    FOREIGN KEY (report_id) REFERENCES reports(id) ON DELETE CASCADE,
+                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
+            );
+        } catch (\Throwable $e) {
+            // ignore
+        }
+    }
+
 }

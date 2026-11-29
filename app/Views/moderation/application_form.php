@@ -161,8 +161,8 @@ if (!is_array($notify)) $notify = [];
                 <p id="form-notes">Публикация создаст шаблон анкеты, а не заявку от имени игрока. Права на роль автоматически не выдаются.</p>
 
                 <div class="form-action-btn">
-                    <button type="submit" class="btn-form-primary"><?= $mode === 'edit' ? 'Сохранить изменения' : 'Создать шаблон' ?></button>
-                    <a href="<?= url('/moderation/applications') ?>?sub=forms" class="btn-form-secondary">Отмена</a>
+                    <button type="submit" class="btn btn-primary"><?= $mode === 'edit' ? 'Сохранить изменения' : 'Создать шаблон' ?></button>
+                    <a href="<?= url('/moderation/applications') ?>?sub=forms" class="btn btn-secondary">Отмена</a>
                 </div>
             </div>
         </form>

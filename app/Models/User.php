@@ -124,7 +124,16 @@ class User extends Model
      * Список для админки с пагинацией
      * @return array{items: array, total: int, page: int, pages: int}
      */
-    public function findAdminList(array $filters = [], int $page = 1, int $perPage = 20): array
+    
+    public function findByUsername(string $username): ?array
+    {
+        return $this->findOne(
+            'SELECT id, username, email, role_id FROM users WHERE username = ? LIMIT 1',
+            [$username]
+        );
+    }
+
+public function findAdminList(array $filters = [], int $page = 1, int $perPage = 20): array
     {
         $page = max(1, $page);
         $perPage = max(1, min(100, $perPage));
@@ -251,5 +260,25 @@ class User extends Model
             [$id]
         );
         return $this->affectedRows() >= 0;
+    }
+
+    /** Онлайн: last_seen за последние $minutes минут */
+    public function findOnline(int $minutes = 15, int $limit = 12): array
+    {
+        return $this->findMany(
+            "SELECT id, username, avatar, last_seen
+             FROM users
+             WHERE last_seen IS NOT NULL
+               AND last_seen >= (NOW() - INTERVAL ? MINUTE)
+             ORDER BY last_seen DESC
+             LIMIT ?",
+            [$minutes, $limit]
+        );
+    }
+
+    public function countAll(): int
+    {
+        $row = $this->findOne('SELECT COUNT(*) AS c FROM users');
+        return (int)($row['c'] ?? 0);
     }
 }

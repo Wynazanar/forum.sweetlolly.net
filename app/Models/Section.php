@@ -166,6 +166,27 @@ class Section extends Model
     /**
      * Опции категорий (только верхний уровень, parent_id IS NULL)
      */
+
+    public function findBySlug(string $slug): ?array
+    {
+        return $this->findOne(
+            "SELECT c.*,
+                    (SELECT COUNT(*) FROM threads t
+                     WHERE t.category_id = c.id
+                       AND COALESCE(t.status,'published') = 'published'
+                       AND COALESCE(t.is_hidden,0) = 0) AS topics_count,
+                    (SELECT COALESCE(SUM(t.posts_count),0) FROM threads t
+                     WHERE t.category_id = c.id
+                       AND COALESCE(t.status,'published') = 'published'
+                       AND COALESCE(t.is_hidden,0) = 0) AS posts_count
+             FROM categories c
+             WHERE c.slug = ?
+             LIMIT 1",
+            [$slug]
+        );
+    }
+
+
     public function getCategoryOptions(): array
     {
         $rows = $this->findMany(

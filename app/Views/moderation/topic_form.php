@@ -176,13 +176,13 @@ if ($selectedCategoryId <= 0 && $selectedSectionId > 0) {
                 <p style="font-size:13px;">Статус:
                     <strong><?= htmlspecialchars($status) ?></strong>
                 </p>
-                <button type="submit" name="action" value="publish" class="btn btn-primary" style="width:100%;margin-bottom:8px;">
+                <button type="submit" name="action" value="publish" >
                     Опубликовать тему
                 </button>
-                <button type="submit" name="action" value="draft" class="btn btn-outline" style="width:100%;margin-bottom:8px;">
+                <button type="submit" name="action" value="draft" >
                     Сохранить черновик
                 </button>
-                <a href="<?= url('/moderation/topics') ?>" class="btn btn-outline" style="width:100%;text-align:center;">Отмена</a>
+                <a href="<?= url('/moderation/topics') ?>" >Отмена</a>
             </div>
             <div class="logs-table-card" style="padding:16px;">
                 <h3 style="margin-top:0;">Перед публикацией</h3>

@@ -112,21 +112,21 @@ $id = (int)($app['id'] ?? 0);
                             <label>Запросить уточнение</label>
                             <textarea name="comment" rows="3" required placeholder="Что нужно уточнить?" style="width:100%;"></textarea>
                         </div>
-                        <button type="submit" class="btn btn-outline" style="width:100%;margin-top:8px;">Запросить уточнение</button>
+                        <button type="submit" >Запросить уточнение</button>
                     </form>
 
                     <form method="post" action="<?= url('/moderation/applications/review/' . $id) ?>" style="margin-bottom:8px;"
                           onsubmit="return confirm('Одобрить заявку?');">
                         <input type="hidden" name="action" value="accept">
                         <!-- <input type="text" name="comment" placeholder="Комментарий (необяз.)" style="width:100%;margin-bottom:8px;"> -->
-                        <button type="submit" class="btn btn-success" style="width:100%;">Одобрить</button>
+                        <button type="submit" >Одобрить</button>
                     </form>
 
                     <form method="post" action="<?= url('/moderation/applications/review/' . $id) ?>"
                           onsubmit="return confirm('Отклонить заявку?');">
                         <input type="hidden" name="action" value="reject">
                         <input type="text" name="comment" placeholder="Причина отклонения" style="width:100%;margin-bottom:8px;">
-                        <button type="submit" class="btn btn-outline btn-danger" style="width:100%;">Отклонить</button>
+                        <button type="submit" >Отклонить</button>
                     </form>
                 <?php endif; ?>
             </div>

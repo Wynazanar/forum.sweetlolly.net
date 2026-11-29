@@ -92,10 +92,10 @@ if (!is_array($sections)) $sections = [];
             <div class="form-actions">
                 <h3>Сохранение</h3>
                 <div class="form-action-btn">
-                    <button type="submit" class="btn-form-primary">
+                    <button type="submit" class="btn btn-primary">
                         <?= $mode === 'edit' ? 'Сохранить' : 'Создать макет' ?>
                     </button>
-                    <a href="<?= url('/moderation/applications/layouts') ?>" class="btn-form-secondary">Отмена</a>
+                    <a href="<?= url('/moderation/applications/layouts') ?>" class="btn btn-secondary">Отмена</a>
                 </div>
             </div>
         </form>

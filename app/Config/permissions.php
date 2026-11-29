@@ -53,9 +53,17 @@ return [
     'moderation' => [
         'label' => 'Модерация',
         'permissions' => [
-            'resolve_report'    => 'Разбирать репорты / жалобы',
+            'resolve_report'    => 'Разбирать репорты / жалобы (legacy → reports.resolve)',
             'ban_user'          => 'Банить игроков (legacy)',
             'manage_categories' => 'Управлять разделами форума',
+        ],
+    ],
+    'reports' => [
+        'label' => 'Репорты',
+        'permissions' => [
+            'reports.view'    => 'Смотреть репорты в панели модерации',
+            'reports.resolve' => 'Разбирать: принять / отклонить / ответ / уточнение',
+            'reports.reopen'  => 'Переоткрывать закрытые репорты',
         ],
     ],
     'players' => [

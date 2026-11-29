@@ -89,6 +89,10 @@ class AuthService
             'applications.review'         => ['resolve_report'],
             'applications.forms.manage'   => ['resolve_report', 'manage_categories'],
             'applications.layouts.manage' => ['resolve_report', 'manage_categories'],
+            // reports.* — legacy resolve_report; resolve даёт и view
+            'reports.view'                => ['resolve_report', 'reports.resolve'],
+            'reports.resolve'             => ['resolve_report'],
+            'reports.reopen'              => ['resolve_report', 'reports.resolve'],
             // players.* — только явные права или legacy ban_user; create НЕ наследуется от manage_roles
             'players.view'                => ['ban_user'],
             'players.create'              => [],
@@ -121,6 +125,24 @@ class AuthService
         return false;
     }
 
+    /** Вкладка / список репортов */
+    public static function canViewReports(): bool
+    {
+        return self::can('reports.view') || self::can('reports.resolve');
+    }
+
+    /** Действия: resolve / reject / reply / request info */
+    public static function canResolveReports(): bool
+    {
+        return self::can('reports.resolve');
+    }
+
+    /** Переоткрытие закрытого репорта */
+    public static function canReopenReports(): bool
+    {
+        return self::can('reports.reopen') || self::can('reports.resolve');
+    }
+
     /**
      * Права, которые открывают хотя бы один раздел модерации.
      * Единый список для Header, guard и редиректов.
@@ -131,7 +153,9 @@ class AuthService
             // вкладки
             'players.view',
             'manage_roles',
-            'resolve_report',
+            'reports.view',
+            'reports.resolve',
+            'resolve_report', // legacy
             'applications.view',
             'manage_categories',
             'threads.view_mod',

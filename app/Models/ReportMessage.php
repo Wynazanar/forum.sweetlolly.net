@@ -10,6 +10,8 @@ class ReportMessage extends Model
 {
     public function findByReport(int $reportId, bool $includeInternal = true): array
     {
+        (new Report())->ensureSchema();
+
         $sql = "SELECT m.*, u.username
                 FROM report_messages m
                 LEFT JOIN users u ON u.id = m.user_id
@@ -25,13 +27,14 @@ class ReportMessage extends Model
         try {
             return $this->findMany($sql, $params);
         } catch (\Throwable $e) {
-            // таблица ещё не создана
             return [];
         }
     }
 
     public function create(array $data): int
     {
+        (new Report())->ensureSchema();
+
         $this->execute(
             "INSERT INTO report_messages
                 (report_id, user_id, body, is_internal, kind)

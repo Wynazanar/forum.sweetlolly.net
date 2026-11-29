@@ -97,8 +97,8 @@ class DiscussionController extends Controller
         $allTabs = [
             ['id'=>'players','title'=>'Игроки','href'=>url('/moderation/players'),'permission'=>'players.view'],
             ['id'=>'roles','title'=>'Роли','href'=>url('/moderation/roles'),'permission'=>'manage_roles'],
-            ['id'=>'complaints','title'=>'Жалобы','href'=>url('/moderation/complaints'),'permission'=>'resolve_report'],
-            ['id'=>'reports','title'=>'Репорты','href'=>url('/moderation/reports'),'permission'=>'resolve_report'],
+            ['id'=>'complaints','title'=>'Жалобы','href'=>url('/moderation/complaints'),'permission'=>'reports.view'],
+            ['id'=>'reports','title'=>'Репорты','href'=>url('/moderation/reports'),'permission'=>'reports.view'],
             ['id'=>'applications','title'=>'Заявки','href'=>url('/moderation/applications'),'permission'=>'applications.view'],
             ['id'=>'sections','title'=>'Разделы','href'=>url('/moderation/sections'),'permission'=>'manage_categories'],
             ['id'=>'topics','title'=>'Темы','href'=>url('/moderation/topics'),'permission'=>'threads.view_mod'],
@@ -120,7 +120,7 @@ class DiscussionController extends Controller
             'canLock'=>AuthService::can('discussions.lock') && $threadRankAllowed,
             'canHide'=>AuthService::can('discussions.hide') && $threadRankAllowed,
             'canCreateThread'=>AuthService::can('create_thread'),
-            'canResolve'=>AuthService::can('resolve_report'),
+            'canResolve'=>AuthService::canResolveReports(),
             'reports'=>$reportHistory,'history'=>$history,
         ]);
     }
@@ -282,7 +282,7 @@ class DiscussionController extends Controller
     }
 
     public function resolveReport(array $params=[]){
-        $this->guard('resolve_report'); $id=(int)($params['id']??0);$status=(string)($_POST['status']??'resolved');
+        $this->guard('reports.resolve'); $id=(int)($params['id']??0);$status=(string)($_POST['status']??'resolved');
         if($_SERVER['REQUEST_METHOD']==='POST' && in_array($status,['resolved','rejected'],true)) {
             $this->db->resolveReport($id,(int)AuthService::user()['id'],$status);
             ActivityLogService::log((int)AuthService::user()['id'],'resolved_report','success','report',$id,null,['status'=>$status]);

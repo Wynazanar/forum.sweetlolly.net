@@ -132,7 +132,7 @@ class AttachmentController extends Controller
         if (AuthService::check() && (
             AuthService::hasRole('admin')
             || AuthService::can('applications.view')
-            || AuthService::can('resolve_report')
+            || AuthService::canResolveReports() || AuthService::canViewReports()
             || AuthService::can('lock_thread')
             || AuthService::can('discussions.view_mod')
             || AuthService::can('discussions.view_drafts')

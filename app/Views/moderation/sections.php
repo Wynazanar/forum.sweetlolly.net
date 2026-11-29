@@ -143,9 +143,9 @@ $canManageSections = AuthService::can('manage_categories');
                         return '<span class="text-muted" style="font-size:12px;">—</span>';
                     }
                     if ($row['is_category'] ?? false) {
-                        return '<a href="'.url('/moderation/sections/create?parent=' . $row['id']) . '" class="btn-link">+ Раздел</a>';
+                        return '<a href="'.url('/moderation/sections/create?parent=' . $row['id']) . '" class="btn btn-ghost btn-sm">+ Раздел</a>';
                     }
-                    return '<a href="'.url('/moderation/sections/edit/' . $row['id']) . '" class="btn-link">Изменить</a>';
+                    return '<a href="'.url('/moderation/sections/edit/' . $row['id']) . '" class="btn btn-ghost btn-sm">Изменить</a>';
                 },
             ],
         ];

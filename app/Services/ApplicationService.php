@@ -113,6 +113,19 @@ class ApplicationService
             $form['name'] ?? ('Форма #' . $formId)
         );
 
+        // Уведомление модераторам (group by applications.review)
+        try {
+            $applicantName = (string)(AuthService::user()['username'] ?? ('#' . $userId));
+            (new NotificationService())->applicationSubmitted(
+                $id,
+                $userId,
+                $form['name'] ?? ('Форма #' . $formId),
+                $applicantName
+            );
+        } catch (\Throwable $e) {
+            // не ломаем подачу заявки из‑за уведомлений
+        }
+
         return ['ok' => true, 'id' => $id];
     }
 
@@ -165,6 +178,21 @@ class ApplicationService
             );
         }
 
+        // Уведомление игроку + dismiss group
+        try {
+            $applicantId = (int)($app['user_id'] ?? 0);
+            if ($applicantId > 0) {
+                (new NotificationService())->applicationStatusChanged(
+                    $id,
+                    $applicantId,
+                    $status,
+                    $app['form_name'] ?? ('Заявка #' . $id),
+                    $comment
+                );
+            }
+        } catch (\Throwable $e) {
+        }
+
         return ['ok' => true];
     }
 
@@ -210,6 +238,20 @@ class ApplicationService
             $body
         );
 
+        try {
+            $applicantId = (int)($app['user_id'] ?? 0);
+            if ($applicantId > 0) {
+                (new NotificationService())->applicationStatusChanged(
+                    $id,
+                    $applicantId,
+                    'needs_info',
+                    $app['form_name'] ?? ('Заявка #' . $id),
+                    $body
+                );
+            }
+        } catch (\Throwable $e) {
+        }
+
         return ['ok' => true];
     }
 
@@ -235,6 +277,20 @@ class ApplicationService
             'is_internal'    => $internal ? 1 : 0,
             'kind'           => 'message',
         ]);
+
+        if (!$internal) {
+            try {
+                $applicantId = (int)($app['user_id'] ?? 0);
+                if ($applicantId > 0) {
+                    (new NotificationService())->applicationStaffMessage(
+                        $id,
+                        $applicantId,
+                        $app['form_name'] ?? ('Заявка #' . $id)
+                    );
+                }
+            } catch (\Throwable $e) {
+            }
+        }
 
         return ['ok' => true];
     }
@@ -279,6 +335,16 @@ class ApplicationService
                 'is_internal'    => 0,
                 'kind'           => 'system',
             ]);
+        }
+
+        try {
+            $applicantName = (string)(AuthService::user()['username'] ?? ('#' . $userId));
+            (new NotificationService())->applicationPlayerReply(
+                $id,
+                $applicantName,
+                $app['form_name'] ?? ('Заявка #' . $id)
+            );
+        } catch (\Throwable $e) {
         }
 
         ActivityLogService::log(

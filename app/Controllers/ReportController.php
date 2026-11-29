@@ -61,6 +61,14 @@ class ReportController extends Controller
             $note !== '' ? $note : null
         );
 
+        try {
+            $reporterId = (int)($report['reporter_id'] ?? 0);
+            if ($reporterId > 0) {
+                (new \App\Services\NotificationService())->reportResolved($id, $reporterId, 'resolved');
+            }
+        } catch (\Throwable $e) {
+        }
+
         $this->back($id);
     }
 
@@ -105,6 +113,14 @@ class ReportController extends Controller
             ],
             $note !== '' ? $note : null
         );
+
+        try {
+            $reporterId = (int)($report['reporter_id'] ?? 0);
+            if ($reporterId > 0) {
+                (new \App\Services\NotificationService())->reportResolved($id, $reporterId, 'rejected');
+            }
+        } catch (\Throwable $e) {
+        }
 
         $this->back($id);
     }
@@ -201,7 +217,10 @@ class ReportController extends Controller
     /** Вернуть в очередь */
     public function reopen(array $params = []): void
     {
-        $this->guard();
+        if (!AuthService::check() || !AuthService::canReopenReports()) {
+            header('Location: ' . url('/'));
+            exit;
+        }
         $id = (int)($params['id'] ?? 0);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $id <= 0) {
             $this->back($id);
@@ -230,7 +249,7 @@ class ReportController extends Controller
 
     private function guard(): void
     {
-        if (!AuthService::check() || !AuthService::can('resolve_report')) {
+        if (!AuthService::check() || !AuthService::canResolveReports()) {
             header('Location: ' . url('/'));
             exit;
         }
@@ -243,50 +262,10 @@ class ReportController extends Controller
         exit;
     }
 
-    /** Одноразово расширяем схему (needs_info + report_messages). */
     private function ensureSchema(): void
     {
-        static $done = false;
-        if ($done) {
-            return;
-        }
-        $done = true;
-
         try {
-            $pdo = \Core\Model::getPdo(); // may not exist
-        } catch (\Throwable $e) {
-            $pdo = null;
-        }
-
-        // Используем прямой mysqli через временный Report execute
-        try {
-            $r = new Report();
-            // status enum
-            $r->execute(
-                "ALTER TABLE reports
-                 MODIFY COLUMN status ENUM('pending','needs_info','resolved','rejected')
-                 NOT NULL DEFAULT 'pending'"
-            );
-        } catch (\Throwable $e) {
-            // уже применено или нет прав — ок
-        }
-
-        try {
-            $r = new Report();
-            $r->execute(
-                "CREATE TABLE IF NOT EXISTS report_messages (
-                    id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-                    report_id BIGINT UNSIGNED NOT NULL,
-                    user_id BIGINT UNSIGNED NOT NULL,
-                    body TEXT NOT NULL,
-                    is_internal TINYINT(1) NOT NULL DEFAULT 0,
-                    kind VARCHAR(32) NOT NULL DEFAULT 'message',
-                    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-                    INDEX (report_id, created_at),
-                    FOREIGN KEY (report_id) REFERENCES reports(id) ON DELETE CASCADE,
-                    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
-                ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci"
-            );
+            $this->reports->ensureSchema();
         } catch (\Throwable $e) {
             // ignore
         }

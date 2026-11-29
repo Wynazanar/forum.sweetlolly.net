@@ -317,7 +317,7 @@ $table = AdminTable::make(
 
                     <?php if ($canPunish): ?>
                         <details>
-                            <summary class="btn btn-outline" style="cursor:pointer;list-style:none;">Выдать наказание</summary>
+                            <summary >Выдать наказание</summary>
                             <form method="post" action="<?= url('/moderation/players/punish/' . (int)$s['id']) ?>" style="margin-top:10px;">
                                 <div class="form-group">
                                     <label>Тип</label>
@@ -335,7 +335,7 @@ $table = AdminTable::make(
                                     <label>До (необязательно)</label>
                                     <input type="datetime-local" name="expires_at">
                                 </div>
-                                <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px;"
+                                <button type="submit" 
                                         onclick="return confirm('Выдать наказание?')">Применить</button>
                             </form>
                         </details>

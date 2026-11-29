@@ -146,6 +146,7 @@ class ThreadService
         return [
             'ok' => true,
             'id' => $id,
+            'slug' => $data['slug'],
             'status' => $status,
             'moderation_reasons' => $modReasons ?? [],
         ];
