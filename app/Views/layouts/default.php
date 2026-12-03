@@ -17,6 +17,7 @@ use App\Components\Footer;
 	<link rel="icon" href="<?= asset('resources/logo.png') ?>" type="image/png">
 	<link rel="stylesheet" href="<?= asset('styles/reset.css') ?>">
 	<link rel="stylesheet" href="<?= asset('styles/global.css') ?>">
+	<link rel="stylesheet" href="<?= asset('styles/components.css') ?>">
 </head>
 
 <body>

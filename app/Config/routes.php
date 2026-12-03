@@ -3,6 +3,8 @@ use Core\Route;
 
 return [
     new Route('/', 'main', 'index'),
+    new Route('/search', 'search', 'index'),
+    new Route('/api/search', 'search', 'api'),
     new Route('/section/:slug', 'section', 'show'),
 
     new Route('/login',        'auth', 'loginForm'),
@@ -16,8 +18,18 @@ return [
     new Route('/api/notifications/claim',    'notification', 'claim'),
 
     // Друзья
+    new Route('/friends',        'friend', 'index'),
     new Route('/friends/accept', 'friend', 'accept'),
     new Route('/friends/reject', 'friend', 'reject'),
+    new Route('/friends/add',    'friend', 'add'),
+    new Route('/friends/remove', 'friend', 'remove'),
+
+    // Личные сообщения (без E2E-шифрования; доступ только у участников)
+    new Route('/messages',           'message', 'index'),
+    new Route('/messages/:username', 'message', 'show'),
+
+    // Публичный профиль игрока
+    new Route('/profile/:username', 'profile', 'show'),
 
     new Route('/attachments/upload', 'attachment', 'upload'),
     new Route('/attachments/:id/download', 'attachment', 'download'),
@@ -30,6 +42,8 @@ return [
     new Route('/forums/:thread/report', 'thread', 'report'),
     new Route('/forums/:thread/edit', 'thread', 'edit'),
     new Route('/forums/:thread/subscribe', 'thread', 'subscribe'),
+    new Route('/forums/:thread/edit-thread', 'thread', 'editForm'),
+    new Route('/forums/:thread/update-thread', 'thread', 'updateThread'),
 
     // ===== Публичные заявки (для игроков) =====
     new Route('/applications',              'application', 'publicList'),
@@ -41,6 +55,17 @@ return [
     new Route('/my/applications/:id',                'application', 'myShow'),
     new Route('/my/applications/:id/reply',          'application', 'myReply'),
     new Route('/my/applications/:id/withdraw',       'application', 'myWithdraw'),
+
+    // Мои темы / черновики
+    new Route('/my/settings',          'my', 'settings'),
+    new Route('/my/settings/profile',  'my', 'settingsProfile'),
+    new Route('/my/settings/password', 'my', 'settingsPassword'),
+    new Route('/my/settings/avatar',   'my', 'settingsAvatar'),
+    new Route('/my/settings/notifications', 'my', 'settingsNotifications'),
+    new Route('/my/subscriptions',   'my', 'subscriptions'),
+    new Route('/my/threads',         'my', 'threads'),
+    new Route('/my/threads/delete',  'my', 'deleteThread'),
+    new Route('/my/threads/publish', 'my', 'publishThread'),
 
     // Мои репорты (личный кабинет)
     new Route('/my/reports',              'report', 'myList'),

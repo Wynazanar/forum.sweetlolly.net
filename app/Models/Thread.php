@@ -318,4 +318,141 @@ class Thread extends Model
         );
         return (int)($row['c'] ?? 0);
     }
+
+    /** Количество опубликованных тем пользователя */
+    public function countByUser(int $userId): int
+    {
+        $row = $this->findOne(
+            "SELECT COUNT(*) AS c FROM threads
+             WHERE user_id = ?
+               AND COALESCE(status, 'published') = 'published'
+               AND COALESCE(is_hidden, 0) = 0",
+            [$userId]
+        );
+        return (int)($row['c'] ?? 0);
+    }
+
+    /**
+     * Темы пользователя (публичные).
+     * @return array{items: array, total: int, page: int, pages: int}
+     */
+    public function findByUser(int $userId, int $page = 1, int $perPage = 12): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min(50, $perPage));
+        $offset = ($page - 1) * $perPage;
+
+        $total = $this->countByUser($userId);
+        $pages = max(1, (int)ceil($total / $perPage));
+
+        $items = $this->findMany(
+            "SELECT t.id, t.title, t.slug, t.posts_count, t.views,
+                    t.is_sticky, t.is_locked, t.last_post_at, t.created_at, t.status,
+                    c.title AS category_title, c.slug AS category_slug
+             FROM threads t
+             JOIN categories c ON c.id = t.category_id
+             WHERE t.user_id = ?
+               AND COALESCE(t.status, 'published') = 'published'
+               AND COALESCE(t.is_hidden, 0) = 0
+             ORDER BY t.created_at DESC
+             LIMIT ? OFFSET ?",
+            [$userId, $perPage, $offset]
+        );
+
+        return [
+            'items' => $items,
+            'total' => $total,
+            'page'  => $page,
+            'pages' => $pages,
+        ];
+    }
+
+    /**
+     * Темы автора, включая draft/pending/rejected.
+     * @return array{items: array, total: int, page: int, pages: int}
+     */
+    public function findOwnedByUser(int $userId, string $statusFilter = 'all', int $page = 1, int $perPage = 15): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min(50, $perPage));
+        $offset = ($page - 1) * $perPage;
+
+        $where = ['t.user_id = ?'];
+        $params = [$userId];
+
+        $statusFilter = strtolower(trim($statusFilter));
+        if (in_array($statusFilter, ['published', 'draft', 'pending', 'rejected'], true)) {
+            $where[] = 'COALESCE(t.status, \'published\') = ?';
+            $params[] = $statusFilter;
+        }
+
+        $whereSql = implode(' AND ', $where);
+
+        $totalRow = $this->findOne(
+            "SELECT COUNT(*) AS c FROM threads t WHERE $whereSql",
+            $params
+        );
+        $total = (int)($totalRow['c'] ?? 0);
+        $pages = max(1, (int)ceil($total / $perPage));
+
+        $queryParams = array_merge($params, [$perPage, $offset]);
+        $items = $this->findMany(
+            "SELECT t.id, t.title, t.slug, t.posts_count, t.views,
+                    t.is_sticky, t.is_locked, t.is_hidden, t.status,
+                    t.last_post_at, t.created_at, t.updated_at,
+                    c.title AS category_title, c.slug AS category_slug
+             FROM threads t
+             JOIN categories c ON c.id = t.category_id
+             WHERE $whereSql
+             ORDER BY t.updated_at DESC, t.id DESC
+             LIMIT ? OFFSET ?",
+            $queryParams
+        );
+
+        return [
+            'items' => $items,
+            'total' => $total,
+            'page'  => $page,
+            'pages' => $pages,
+        ];
+    }
+
+    public function countOwnedByUser(int $userId, ?string $status = null): int
+    {
+        if ($status && in_array($status, ['published', 'draft', 'pending', 'rejected'], true)) {
+            $row = $this->findOne(
+                "SELECT COUNT(*) AS c FROM threads
+                 WHERE user_id = ? AND COALESCE(status, 'published') = ?",
+                [$userId, $status]
+            );
+        } else {
+            $row = $this->findOne(
+                "SELECT COUNT(*) AS c FROM threads WHERE user_id = ?",
+                [$userId]
+            );
+        }
+        return (int)($row['c'] ?? 0);
+    }
+
+    /** Удалить свою черновую тему (и посты). */
+    public function deleteOwnedDraft(int $threadId, int $userId): bool
+    {
+        $row = $this->findOne(
+            "SELECT id, user_id, status FROM threads WHERE id = ? LIMIT 1",
+            [$threadId]
+        );
+        if (!$row) {
+            return false;
+        }
+        if ((int)$row['user_id'] !== $userId) {
+            return false;
+        }
+        $st = (string)($row['status'] ?? 'published');
+        if ($st !== 'draft' && $st !== 'rejected') {
+            return false;
+        }
+        $this->execute('DELETE FROM posts WHERE thread_id = ?', [$threadId]);
+        $this->execute('DELETE FROM threads WHERE id = ?', [$threadId]);
+        return true;
+    }
 }

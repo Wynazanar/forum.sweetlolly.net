@@ -119,4 +119,27 @@ class Reaction extends Model
 
         return ['counts' => $counts, 'mine' => $mine];
     }
+
+    /** Сколько реакций получили посты пользователя */
+    public function countReceivedByUser(int $userId): int
+    {
+        $row = $this->findOne(
+            "SELECT COUNT(*) AS c
+             FROM reactions r
+             JOIN posts p ON p.id = r.post_id
+             WHERE p.user_id = ?",
+            [$userId]
+        );
+        return (int)($row['c'] ?? 0);
+    }
+
+    /** Сколько реакций поставил сам пользователь */
+    public function countGivenByUser(int $userId): int
+    {
+        $row = $this->findOne(
+            "SELECT COUNT(*) AS c FROM reactions WHERE user_id = ?",
+            [$userId]
+        );
+        return (int)($row['c'] ?? 0);
+    }
 }

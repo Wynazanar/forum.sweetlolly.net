@@ -1,0 +1,5 @@
+# Запрет выполнения скриптов в uploads
+<FilesMatch "\.(?i:php|phtml|phar|cgi|pl)$">
+    Require all denied
+</FilesMatch>
+Options -Indexes

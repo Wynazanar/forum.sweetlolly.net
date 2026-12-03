@@ -338,3 +338,11 @@ html.dark .btn-secondary {
     --btn-bg: rgba(255, 255, 255, 0.06);
     --btn-hover-bg: rgba(255, 255, 255, 0.1);
 }
+
+/* Disabled look for anchors used as buttons */
+.btn.is-disabled,
+.btn:disabled {
+    opacity: 0.55;
+    pointer-events: none;
+    cursor: default;
+}

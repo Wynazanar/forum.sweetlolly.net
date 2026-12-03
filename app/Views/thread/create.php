@@ -2,6 +2,9 @@
 use App\Components\Editor;
 use App\Services\AuthService;
 
+$editMode = !empty($editMode);
+$editSlug = $editSlug ?? '';
+
 $categories  = $categories ?? [];
 $sectionsMap = $sectionsMap ?? [];
 $sectionsFlat = $sectionsFlat ?? [];
@@ -13,9 +16,7 @@ $csrf        = htmlspecialchars($csrf ?? ($_SESSION['csrf_token'] ?? ''), ENT_QU
 
 $nick = $user['username'] ?? 'Игрок';
 $avatar = $user['avatar'] ?? '';
-$avatarUrl = $avatar
-    ? (str_starts_with($avatar, 'http') ? $avatar : url(ltrim($avatar, '/')))
-    : 'https://nmsr.nickac.dev/bust/' . rawurlencode($nick);
+$avatarUrl = avatar_url($avatar ?: null, $nick ?: 'player');
 
 // preselect section by slug
 $selectedSectionId = (int)($old['section_id'] ?? 0);
@@ -45,11 +46,11 @@ foreach ($categories as $cid => $ctitle) {
         <span>/</span>
         <a href="<?= url('/') ?>">Форум</a>
         <span>/</span>
-        <span>Новая тема</span>
+        <span><?= !empty($editMode) ? 'Редактирование темы' : 'Новая тема' ?></span>
     </nav>
 
     <header class="tc-hero">
-        <h1 class="tc-hero__title">Начнём новый разговор</h1>
+        <h1 data-edit="<?= $editMode ? '1' : '0' ?>" class="tc-hero__title">Начнём новый разговор</h1>
         <p class="tc-hero__desc">Задай вопрос, поделись идеей или расскажи о своём опыте. Хорошая тема начинается с понятного заголовка.</p>
     </header>
 
@@ -67,7 +68,7 @@ foreach ($categories as $cid => $ctitle) {
                 </div>
             <?php endif; ?>
 
-            <form method="post" action="<?= url('/forums/create') ?>" class="tc-card" id="thread-create-form">
+            <form method="post" action="<?= $editMode ? url('/forums/' . rawurlencode($editSlug) . '/update-thread') : url('/forums/create') ?>" class="tc-card" id="thread-create-form">
                 <input type="hidden" name="csrf_token" value="<?= $csrf ?>">
 
                 <div class="tc-author">

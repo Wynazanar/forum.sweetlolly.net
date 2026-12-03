@@ -80,3 +80,19 @@ header {
     height: 28px;
     background: var(--separator);
 }
+.header-icon-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--menu-icon, #6d5876);
+    text-decoration: none;
+    transition: background 0.12s ease, color 0.12s ease;
+}
+
+.header-icon-btn:hover {
+    background: var(--menu-hover-bg, rgba(0, 0, 0, 0.07));
+    color: var(--menu-hover-text, #6b2d7c);
+}

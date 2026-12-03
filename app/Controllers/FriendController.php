@@ -2,34 +2,128 @@
 namespace App\Controllers;
 
 use Core\Controller;
-use Core\Model;
 use App\Services\AuthService;
 use App\Services\NotificationService;
 use App\Models\User;
+use App\Models\Friendship;
 
 /**
- * Друзья: accept / reject заявки.
- * Таблица friendships уже есть в migration.
+ * Друзья: страница, заявки, accept/reject из UI и уведомлений.
+ * В БД одна запись на пару (без зеркал).
  */
 class FriendController extends Controller
 {
-    /** POST /friends/accept  body: from (username) или from_user_id */
     public function accept(array $params = []): void
     {
-        $this->handle('accepted');
+        $this->handleIncoming('accepted');
     }
 
-    /** POST /friends/reject */
     public function reject(array $params = []): void
     {
-        $this->handle('rejected');
+        $this->handleIncoming('rejected');
     }
 
-    private function handle(string $status): void
+    public function add(array $params = []): void
     {
-        $isAjax = !empty($_SERVER['HTTP_X_REQUESTED_WITH'])
-            || (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json'))
-            || isset($_GET['ajax']);
+        $isAjax = $this->isAjax();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !AuthService::check()) {
+            $this->respond($isAjax, false, 'Unauthorized');
+            return;
+        }
+
+        $me = AuthService::user();
+        $meId = (int)$me['id'];
+
+        $toUserId = (int)($_POST['to_user_id'] ?? 0);
+        $toNick = trim((string)($_POST['to'] ?? $_POST['username'] ?? ''));
+
+        if ($toUserId <= 0 && $toNick !== '') {
+            $u = (new User())->findByUsername($toNick);
+            $toUserId = $u ? (int)$u['id'] : 0;
+        }
+
+        if ($toUserId <= 0) {
+            $this->respond($isAjax, false, 'Пользователь не найден');
+            return;
+        }
+
+        $result = (new Friendship())->sendRequest($meId, $toUserId);
+        if (empty($result['ok'])) {
+            $this->respond($isAjax, false, $result['error'] ?? 'Ошибка');
+            return;
+        }
+
+        try {
+            if (($result['status'] ?? '') === 'pending_out') {
+                (new NotificationService())->friendRequest(
+                    $meId,
+                    $toUserId,
+                    (string)($me['username'] ?? '')
+                );
+            }
+            if (($result['status'] ?? '') === 'accepted') {
+                // встречная заявка принята — погасить уведомления с обеих сторон
+                (new NotificationService())->markFriendRequestHandled($meId, $toUserId);
+                (new NotificationService())->markFriendRequestHandled($toUserId, $meId);
+            }
+        } catch (\Throwable $e) {
+        }
+
+        $msg = ($result['status'] ?? '') === 'accepted' ? 'Теперь вы друзья' : 'Заявка отправлена';
+        $this->respond($isAjax, true, $msg);
+    }
+
+    public function index(array $params = [])
+    {
+        if (!AuthService::check()) {
+            header('Location: ' . url('/login') . '?redirect=' . rawurlencode('/friends'));
+            exit;
+        }
+
+        $me = AuthService::user();
+        $meId = (int)$me['id'];
+        $fm = new Friendship();
+
+        $this->title = 'Друзья | SweetLolly';
+        return $this->render('friends/index', [
+            'friends'  => $fm->listAccepted($meId, 200),
+            'incoming' => $fm->listIncoming($meId),
+            'outgoing' => $fm->listOutgoing($meId),
+            'csrf'     => $_SESSION['csrf_token'] ?? '',
+            'me'       => $me,
+        ]);
+    }
+
+    public function remove(array $params = []): void
+    {
+        $isAjax = $this->isAjax();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !AuthService::check()) {
+            $this->respond($isAjax, false, 'Unauthorized');
+            return;
+        }
+
+        $meId = (int)AuthService::user()['id'];
+        $otherId = (int)($_POST['user_id'] ?? $_POST['to_user_id'] ?? 0);
+        if ($otherId <= 0) {
+            $nick = trim((string)($_POST['username'] ?? ''));
+            if ($nick !== '') {
+                $u = (new User())->findByUsername($nick);
+                $otherId = $u ? (int)$u['id'] : 0;
+            }
+        }
+
+        $result = (new Friendship())->remove($meId, $otherId);
+        $this->respond($isAjax, !empty($result['ok']), $result['error'] ?? 'Готово');
+    }
+
+    /**
+     * Accept / reject входящей заявки (from = отправитель, me = получатель).
+     */
+    private function handleIncoming(string $status): void
+    {
+        $isAjax = $this->isAjax();
 
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !AuthService::check()) {
             $this->respond($isAjax, false, 'Unauthorized');
@@ -45,7 +139,6 @@ class FriendController extends Controller
         if ($fromUserId <= 0 && $fromNick !== '') {
             $u = (new User())->findByUsername($fromNick);
             if (!$u) {
-                // fallback: findWithRole / raw
                 $u = $this->findUserByName($fromNick);
             }
             $fromUserId = (int)($u['id'] ?? 0);
@@ -56,94 +149,40 @@ class FriendController extends Controller
             return;
         }
 
-        $ok = $this->updateFriendship($fromUserId, $meId, $status);
-        if (!$ok) {
-            $this->respond($isAjax, false, 'Заявка не найдена');
+        $fm = new Friendship();
+        if ($status === 'accepted') {
+            $result = $fm->accept($fromUserId, $meId);
+        } else {
+            $result = $fm->reject($fromUserId, $meId);
+        }
+
+        if (empty($result['ok'])) {
+            $this->respond($isAjax, false, $result['error'] ?? 'Заявка не найдена');
             return;
         }
 
-        // Гасим уведомление
-        (new NotificationService())->markFriendRequestHandled($meId, $fromUserId);
-
-        $this->respond($isAjax, true, $status === 'accepted' ? 'Заявка принята' : 'Заявка отклонена');
-    }
-
-    private function updateFriendship(int $fromId, int $toId, string $status): bool
-    {
-        // Ищем pending в обе стороны (кто кому отправил)
-        $model = new class extends Model {
-            public function run(string $sql, array $p = []): bool
-            {
-                return $this->execute($sql, $p);
-            }
-            public function one(string $sql, array $p = []): ?array
-            {
-                return $this->findOne($sql, $p);
-            }
-        };
-
-        $row = $model->one(
-            "SELECT id FROM friendships
-             WHERE status = 'pending'
-               AND (
-                    (user_id = ? AND friend_id = ?)
-                 OR (user_id = ? AND friend_id = ?)
-               )
-             LIMIT 1",
-            [$fromId, $toId, $toId, $fromId]
-        );
-
-        if (!$row) {
-            // Создадим accepted, если accept и записи не было (edge)
-            if ($status === 'accepted') {
-                $model->run(
-                    "INSERT INTO friendships (user_id, friend_id, status, updated_at)
-                     VALUES (?, ?, 'accepted', NOW())
-                     ON DUPLICATE KEY UPDATE status = 'accepted', updated_at = NOW()",
-                    [$fromId, $toId]
-                );
-                // зеркало
-                $model->run(
-                    "INSERT INTO friendships (user_id, friend_id, status, updated_at)
-                     VALUES (?, ?, 'accepted', NOW())
-                     ON DUPLICATE KEY UPDATE status = 'accepted', updated_at = NOW()",
-                    [$toId, $fromId]
-                );
-                return true;
-            }
-            return false;
+        try {
+            (new NotificationService())->markFriendRequestHandled($meId, $fromUserId);
+        } catch (\Throwable $e) {
         }
 
-        $model->run(
-            "UPDATE friendships SET status = ?, updated_at = NOW() WHERE id = ?",
-            [$status, (int)$row['id']]
+        $this->respond(
+            $isAjax,
+            true,
+            $status === 'accepted' ? 'Заявка принята' : 'Заявка отклонена'
         );
-
-        if ($status === 'accepted') {
-            // Симметричная запись
-            $model->run(
-                "INSERT INTO friendships (user_id, friend_id, status, updated_at)
-                 VALUES (?, ?, 'accepted', NOW())
-                 ON DUPLICATE KEY UPDATE status = 'accepted', updated_at = NOW()",
-                [$toId, $fromId]
-            );
-        }
-
-        return true;
     }
 
     private function findUserByName(string $name): ?array
     {
-        $model = new class extends Model {
-            public function one(string $sql, array $p = []): ?array
-            {
-                return $this->findOne($sql, $p);
-            }
-        };
-        return $model->one(
-            'SELECT id, username FROM users WHERE username = ? LIMIT 1',
-            [$name]
-        );
+        return (new User())->findByUsername($name);
+    }
+
+    private function isAjax(): bool
+    {
+        return !empty($_SERVER['HTTP_X_REQUESTED_WITH'])
+            || (isset($_SERVER['HTTP_ACCEPT']) && str_contains($_SERVER['HTTP_ACCEPT'], 'application/json'))
+            || isset($_GET['ajax']);
     }
 
     private function respond(bool $ajax, bool $ok, string $message): void
@@ -153,7 +192,7 @@ class FriendController extends Controller
             echo json_encode(['ok' => $ok, 'message' => $message], JSON_UNESCAPED_UNICODE);
             exit;
         }
-        $ref = $_SERVER['HTTP_REFERER'] ?? url('/');
+        $ref = $_SERVER['HTTP_REFERER'] ?? url('/friends');
         header('Location: ' . $ref);
         exit;
     }

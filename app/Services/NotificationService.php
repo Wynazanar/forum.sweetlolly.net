@@ -142,16 +142,49 @@ class NotificationService
         ];
     }
 
+    /** Учитывать настройки пользователя для personal-уведомлений */
+    private function wantsPersonal(int $userId, string $type): bool
+    {
+        if ($userId <= 0) {
+            return false;
+        }
+        try {
+            return (new User())->wantsNotification($userId, $type);
+        } catch (\Throwable $e) {
+            return true;
+        }
+    }
+
     // ─── Конкретные события ───────────────────────────────────────────
 
     public function friendRequest(int $fromUserId, int $toUserId, string $fromUsername): void
     {
+        if (!$this->wantsPersonal($toUserId, 'friend_request')) {
+            return;
+        }
         $this->model->createForUser($toUserId, 'friend_request', [
             'from_user_id' => $fromUserId,
             'from'         => $fromUsername,
             'message'      => $fromUsername . ' хочет добавить вас в друзья',
             'url'          => '/profile/' . rawurlencode($fromUsername),
         ], 'friendship', $fromUserId);
+    }
+
+    /** Новое личное сообщение */
+    public function privateMessage(int $toUserId, int $fromUserId, string $fromUsername, string $content): void
+    {
+        if (!$this->wantsPersonal($toUserId, 'private_message')) {
+            return;
+        }
+        $plain = trim(preg_replace('/\s+/u', ' ', strip_tags($content)));
+        $preview = mb_strlen($plain) > 60 ? mb_substr($plain, 0, 57) . '…' : $plain;
+
+        $this->model->createForUser($toUserId, 'private_message', [
+            'from_user_id' => $fromUserId,
+            'from'         => $fromUsername,
+            'message'      => $fromUsername . ': ' . $preview,
+            'url'          => '/messages/' . rawurlencode($fromUsername),
+        ], 'private_message', $fromUserId);
     }
 
     public function applicationSubmitted(int $applicationId, int $applicantUserId, string $formName, string $applicantName): void
@@ -167,6 +200,10 @@ class NotificationService
 
     public function applicationStatusChanged(int $applicationId, int $applicantUserId, string $status, string $formName, ?string $comment = null): void
     {
+        if (!$this->wantsPersonal($applicantUserId, 'application_status')) {
+            return;
+        }
+
         $labels = [
             'accepted'   => 'принята',
             'rejected'   => 'отклонена',
@@ -192,6 +229,10 @@ class NotificationService
 
     public function applicationStaffMessage(int $applicationId, int $applicantUserId, string $formName): void
     {
+        if (!$this->wantsPersonal($applicantUserId, 'application_reply')) {
+            return;
+        }
+
         $this->model->createForUser($applicantUserId, 'application_reply', [
             'application_id' => $applicationId,
             'message'        => 'Новый ответ по заявке «' . $formName . '»',
@@ -223,6 +264,10 @@ class NotificationService
 
     public function reportResolved(int $reportId, int $reporterId, string $status): void
     {
+        if (!$this->wantsPersonal($reporterId, 'report_status')) {
+            return;
+        }
+
         $labels = [
             'resolved' => 'рассмотрен',
             'rejected' => 'отклонён',
@@ -241,6 +286,10 @@ class NotificationService
 
     public function reportStaffReply(int $reportId, int $reporterId): void
     {
+        if (!$this->wantsPersonal($reporterId, 'report_reply')) {
+            return;
+        }
+
         $this->model->createForUser($reporterId, 'report_reply', [
             'report_id' => $reportId,
             'message'   => 'Новый ответ по вашему репорту',
@@ -250,6 +299,10 @@ class NotificationService
 
     public function postReply(int $threadId, int $authorUserId, string $replierName, string $threadTitle, string $slug = ''): void
     {
+        if (!$this->wantsPersonal($authorUserId, 'post_reply')) {
+            return;
+        }
+
         if ($authorUserId <= 0) {
             return;
         }
@@ -283,6 +336,9 @@ class NotificationService
         foreach ($subscriberIds as $uid) {
             $uid = (int)$uid;
             if ($uid <= 0) {
+                continue;
+            }
+            if (!$this->wantsPersonal($uid, 'thread_reply')) {
                 continue;
             }
             $this->model->createForUser($uid, 'thread_reply', [

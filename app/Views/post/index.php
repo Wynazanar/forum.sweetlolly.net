@@ -42,12 +42,7 @@ $roleLabel = static function (array $post): string {
 };
 
 $avatarUrl = static function (array $post): string {
-    $a = $post['avatar'] ?? '';
-    if ($a !== '') {
-        return str_starts_with($a, 'http') ? $a : url(ltrim($a, '/'));
-    }
-    $nick = $post['username'] ?? 'player';
-    return 'https://nmsr.nickac.dev/bust/' . rawurlencode($nick);
+    return avatar_url($post['avatar'] ?? null, (string)($post['username'] ?? 'player'));
 };
 ?>
 <link rel="stylesheet" href="<?= asset('styles/thread.css') ?>">
@@ -120,41 +115,74 @@ $avatarUrl = static function (array $post): string {
         $plainContent = (string)($post['content'] ?? '');
         $edited = !empty($post['updated_at']) && !empty($post['edited_by']);
         ?>
-        <article class="t-post <?= $isReply ? 't-post--reply' : '' ?> <?= $depth >= 2 ? 't-post--reply-2' : '' ?>"
+        <?php
+            $roleName = strtolower((string)($post['role_name'] ?? 'user'));
+            $roleClass = match (true) {
+                str_contains($roleName, 'admin') => 'is-admin',
+                str_contains($roleName, 'mod') || str_contains($roleName, 'helper') => 'is-mod',
+                default => 'is-user',
+            };
+            $depthClass = $depth >= 2 ? 't-post--depth-2' : ($depth === 1 ? 't-post--depth-1' : 't-post--depth-0');
+        ?>
+        <article class="t-post <?= $isReply ? 't-post--reply' : 't-post--root' ?> <?= $depthClass ?>"
                  id="post-<?= $pid ?>" data-post-id="<?= $pid ?>"
                  data-plain="<?= htmlspecialchars($plainContent, ENT_QUOTES, 'UTF-8') ?>"
                  data-blocks="<?= $blocksJson($post) ?>">
             <aside class="t-post__side">
-                <img class="t-post__avatar" src="<?= htmlspecialchars($avatarUrl($post)) ?>" alt="" width="48" height="48">
+                <a class="t-post__avatar-link" href="<?= url('/profile/' . rawurlencode($post['username'] ?? '')) ?>">
+                    <img class="t-post__avatar" src="<?= htmlspecialchars($avatarUrl($post)) ?>" alt="" width="48" height="48" loading="lazy">
+                </a>
                 <a class="t-post__name" href="<?= url('/profile/' . rawurlencode($post['username'] ?? '')) ?>">
                     <?= htmlspecialchars($post['username'] ?? '') ?>
                 </a>
-                <span class="t-post__role"><?= htmlspecialchars($roleLabel($post)) ?></span>
+                <span class="t-post__role <?= $roleClass ?>"><?= htmlspecialchars($roleLabel($post)) ?></span>
                 <?php if (!empty($post['user_posts_count'])): ?>
-                    <span class="t-post__stat text-muted"><?= (int)$post['user_posts_count'] ?> сообщ.</span>
+                    <span class="t-post__stat"><?= (int)$post['user_posts_count'] ?> сообщ.</span>
                 <?php endif; ?>
             </aside>
             <div class="t-post__main">
                 <div class="t-post__head">
-                    <time class="t-post__time text-muted" datetime="<?= htmlspecialchars($post['created_at'] ?? '') ?>">
-                        <?= $fmtDate($post['created_at'] ?? null) ?>
-                        <?php if ($edited): ?>
-                            <span class="t-post__edited" title="<?= htmlspecialchars($post['updated_at'] ?? '') ?>">· изменено</span>
-                        <?php endif; ?>
-                    </time>
+                    <div class="t-post__head-left">
+                        <a class="t-post__name t-post__name--mobile" href="<?= url('/profile/' . rawurlencode($post['username'] ?? '')) ?>">
+                            <?= htmlspecialchars($post['username'] ?? '') ?>
+                        </a>
+                        <time class="t-post__time" datetime="<?= htmlspecialchars($post['created_at'] ?? '') ?>">
+                            <?= $fmtDate($post['created_at'] ?? null) ?>
+                            <?php if ($edited): ?>
+                                <span class="t-post__edited" title="<?= htmlspecialchars($post['updated_at'] ?? '') ?>">· изменено</span>
+                            <?php endif; ?>
+                        </time>
+                    </div>
+                    <a class="t-post__anchor" href="#post-<?= $pid ?>" title="Ссылка на сообщение">#<?= $pid ?></a>
                 </div>
 
                 <?php if (!empty($post['reply_to_username'])): ?>
-                    <div class="t-post__quote text-muted">
-                        → <strong><?= htmlspecialchars($post['reply_to_username']) ?></strong>
-                        <?php if (!empty($post['reply_to_content'])): ?>
-                            <span class="t-post__quote-snippet"><?= htmlspecialchars(mb_substr(strip_tags((string)$post['reply_to_content']), 0, 80)) ?></span>
-                        <?php endif; ?>
-                    </div>
+                    <a class="t-reply-ref" href="#post-<?= (int)($post['reply_to_post_id'] ?? 0) ?>">
+                        <span class="t-reply-ref__icon">↩</span>
+                        <span class="t-reply-ref__body">
+                            <strong><?= htmlspecialchars($post['reply_to_username']) ?></strong>
+                            <?php if (!empty($post['reply_to_content'])): ?>
+                                <span><?= htmlspecialchars(mb_substr(strip_tags((string)$post['reply_to_content']), 0, 100)) ?></span>
+                            <?php endif; ?>
+                        </span>
+                    </a>
                 <?php endif; ?>
 
                 <div class="t-post__body post-body" data-body>
-                    <?= $post['body_html'] ?? nl2br(htmlspecialchars($plainContent)) ?>
+                    <?php
+                    $blocksSvc = new \App\Services\ContentBlocksService();
+                    $blocks = $post['content_blocks'] ?? null;
+                    if (is_string($blocks)) {
+                        $blocks = json_decode($blocks, true) ?: [];
+                    }
+                    if (is_array($blocks) && $blocks !== []) {
+                        echo $blocksSvc->toHtml($blocks);
+                    } elseif (!empty($post['body_html']) && str_contains((string)$post['body_html'], 't-quote')) {
+                        echo $post['body_html'];
+                    } else {
+                        echo $blocksSvc->formatTextHtml($plainContent);
+                    }
+                    ?>
                 </div>
 
                 <div class="t-post__edit" data-edit-box hidden>
@@ -185,6 +213,11 @@ $avatarUrl = static function (array $post): string {
                     <?php endif; ?>
 
                     <?php if ($canReply): ?>
+                        <button type="button" class="t-act" data-quote-to="<?= $pid ?>"
+                                data-quote-name="<?= htmlspecialchars($post['username'] ?? '', ENT_QUOTES) ?>"
+                                data-quote-text="<?= htmlspecialchars(mb_substr(strip_tags($plainContent), 0, 400), ENT_QUOTES) ?>">
+                            <span class="t-act__label">Цитировать</span>
+                        </button>
                         <button type="button" class="t-act" data-reply-to="<?= $pid ?>"
                                 data-reply-name="<?= htmlspecialchars($post['username'] ?? '', ENT_QUOTES) ?>">
                             Ответить
@@ -317,6 +350,27 @@ $avatarUrl = static function (array $post): string {
     const replyTargetName = document.getElementById('reply-target-name');
     const replyLabel = document.getElementById('reply-box-label');
     const replyBox = document.getElementById('reply-box');
+
+    
+    document.querySelectorAll('[data-quote-to]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var name = btn.getAttribute('data-quote-name') || '';
+            var text = btn.getAttribute('data-quote-text') || '';
+            var pid = btn.getAttribute('data-quote-to');
+            var box = document.getElementById('reply-box');
+            var ta = box ? box.querySelector('textarea') : null;
+            var replyTo = document.querySelector('[name="reply_to_post_id"]');
+            if (replyTo) replyTo.value = pid || '';
+            if (ta) {
+                var block = '>' + name + ':\n> ' + text.replace(/\n/g, '\n> ') + '\n\n';
+                ta.value = block + (ta.value || '');
+                ta.focus();
+            }
+            if (box) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            var label = document.getElementById('reply-box-label');
+            if (label) label.textContent = 'Цитата · ' + name;
+        });
+    });
 
     document.querySelectorAll('[data-reply-to]').forEach(function (btn) {
         btn.addEventListener('click', function () {

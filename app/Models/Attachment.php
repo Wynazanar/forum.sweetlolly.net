@@ -39,7 +39,44 @@ class Attachment extends Model
                 isset($data['meta']) ? json_encode($data['meta'], JSON_UNESCAPED_UNICODE) : null,
             ]
         );
-        return (int)$this->lastInsertId();
+        $id = (int)$this->lastInsertId();
+        if (!empty($data['content_hash'])) {
+            try {
+                $this->execute('UPDATE attachments SET content_hash = ? WHERE id = ?', [$data['content_hash'], $id]);
+            } catch (\Throwable $e) {
+            }
+        }
+        return $id;
+    }
+
+    public function findByHash(string $hash): ?array
+    {
+        if ($hash === '') {
+            return null;
+        }
+        try {
+            return $this->findOne(
+                'SELECT * FROM attachments WHERE content_hash = ? ORDER BY id ASC LIMIT 1',
+                [$hash]
+            );
+        } catch (\Throwable $e) {
+            return null;
+        }
+    }
+
+    public function findOne(string $sql, array $params = []): ?array
+    {
+        return parent::findOne($sql, $params);
+    }
+
+    public function findMany(string $sql, array $params = []): array
+    {
+        return parent::findMany($sql, $params);
+    }
+
+    public function execute(string $sql, array $params = []): bool
+    {
+        return parent::execute($sql, $params);
     }
 
     public function deleteById(int $id): bool

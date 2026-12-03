@@ -1,6 +1,8 @@
 <?php
 namespace App\Services;
 
+// MentionService same namespace
+
 /**
  * Блоки контента темы/поста.
  *
@@ -74,17 +76,8 @@ class ContentBlocksService
         $html = '';
         foreach ($blocks as $block) {
             if (($block['type'] ?? '') === 'text') {
-                $md = htmlspecialchars($block['md'] ?? '', ENT_QUOTES, 'UTF-8');
-                $md = nl2br($md);
-                // простой bold/italic/link markdown-lite
-                $md = preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $md) ?? $md;
-                $md = preg_replace('/\*(.+?)\*/s', '<em>$1</em>', $md) ?? $md;
-                $md = preg_replace(
-                    '/\[(.+?)\]\((https?:\/\/[^\s)]+)\)/',
-                    '<a href="$2" rel="nofollow noopener" target="_blank">$1</a>',
-                    $md
-                ) ?? $md;
-                $html .= '<div class="content-block content-block--text"><p>' . $md . '</p></div>';
+                $rawMd = (string)($block['md'] ?? '');
+                $html .= '<div class="content-block content-block--text">' . $this->formatTextHtml($rawMd) . '</div>';
             } elseif (($block['type'] ?? '') === 'images') {
                 $layout = htmlspecialchars($block['layout'] ?? '1', ENT_QUOTES, 'UTF-8');
                 $html .= '<div class="content-block content-block--images layout-' . $layout . '">';
@@ -110,6 +103,60 @@ class ContentBlocksService
             }
         }
         return $html;
+    }
+
+
+    /**
+     * Текст поста → безопасный HTML (цитаты, переносы, markdown-lite, @упоминания).
+     */
+    public function formatTextHtml(string $text): string
+    {
+        $text = str_replace(["\r\n", "\r"], "\n", $text);
+        $lines = explode("\n", $text);
+        $out = '';
+        $quoteBuf = [];
+        $paraBuf = [];
+
+        $flushQuote = function () use (&$out, &$quoteBuf) {
+            if ($quoteBuf === []) {
+                return;
+            }
+            $inner = htmlspecialchars(implode("\n", $quoteBuf), ENT_QUOTES, 'UTF-8');
+            $inner = nl2br($inner);
+            $out .= '<blockquote class="t-quote">' . $inner . '</blockquote>';
+            $quoteBuf = [];
+        };
+        $flushPara = function () use (&$out, &$paraBuf) {
+            if ($paraBuf === []) {
+                return;
+            }
+            $chunk = htmlspecialchars(implode("\n", $paraBuf), ENT_QUOTES, 'UTF-8');
+            $chunk = nl2br($chunk);
+            $chunk = preg_replace('/\*\*(.+?)\*\*/s', '<strong>$1</strong>', $chunk) ?? $chunk;
+            $chunk = preg_replace('/\*(.+?)\*/s', '<em>$1</em>', $chunk) ?? $chunk;
+            $chunk = preg_replace(
+                '/\[(.+?)\]\((https?:\/\/[^\s)]+)\)/',
+                '<a href="$2" rel="nofollow noopener" target="_blank">$1</a>',
+                $chunk
+            ) ?? $chunk;
+            $chunk = (new MentionService())->linkifyEscaped($chunk);
+            $out .= '<p>' . $chunk . '</p>';
+            $paraBuf = [];
+        };
+
+        foreach ($lines as $line) {
+            if (preg_match('/^\s*>\s?(.*)$/u', $line, $m)) {
+                $flushPara();
+                $quoteBuf[] = $m[1];
+            } else {
+                $flushQuote();
+                $paraBuf[] = $line;
+            }
+        }
+        $flushQuote();
+        $flushPara();
+
+        return $out !== '' ? $out : '<p></p>';
     }
 
     /**

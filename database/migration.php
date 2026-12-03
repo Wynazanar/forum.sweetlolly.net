@@ -476,7 +476,21 @@ try {
         ADD INDEX idx_bans_type (user_id, type, is_active);";
 
     foreach ($sql as $query) {
-        $pdo->exec($query);
+        try {
+            $pdo->exec($query);
+        } catch (\Throwable $e) {
+            // ignore duplicate column/index on re-run
+        }
+    }
+
+    // Публичный профиль: поле «О себе»
+    try {
+        $hasBio = !empty($pdo->query("SHOW COLUMNS FROM users LIKE 'bio'")->fetchAll());
+        if (!$hasBio) {
+            $pdo->exec("ALTER TABLE users ADD COLUMN bio TEXT NULL AFTER avatar");
+        }
+    } catch (\Throwable $e) {
+        // ignore
     }
 
     // =====================================================
@@ -864,6 +878,18 @@ try {
     }
 
     // --- Друзья ---
+    
+    // Очистка зеркальных дублей friendships (оставляем min(id) на пару)
+    try {
+        $pdo->exec("
+            DELETE f1 FROM friendships f1
+            INNER JOIN friendships f2
+              ON f1.user_id = f2.friend_id
+             AND f1.friend_id = f2.user_id
+             AND f1.id > f2.id
+        ");
+    } catch (Throwable $e) {}
+
     $friendCount = (int) $pdo->query('SELECT COUNT(*) FROM friendships')->fetchColumn();
     if ($friendCount === 0) {
         $friends = [

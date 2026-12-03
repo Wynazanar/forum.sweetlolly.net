@@ -31,10 +31,7 @@ $columns = [
             $name    = htmlspecialchars($rawName);
             $id      = (int)($row['id'] ?? 0);
             $letter  = htmlspecialchars(mb_strtoupper(mb_substr($rawName !== '' ? $rawName : '?', 0, 1)));
-            // Бюст скина Minecraft по нику (nmsr.nickac.dev)
-            $bust = $rawName !== ''
-                ? 'https://nmsr.nickac.dev/bust/' . rawurlencode($rawName)
-                : '';
+            $bust = avatar_url($row['avatar'] ?? null, $rawName !== '' ? $rawName : 'player');
             $avatarHtml = $bust !== ''
                 ? '<img src="' . htmlspecialchars($bust) . '" alt="" class="player-av" loading="lazy"'
                   . ' onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'inline-flex\';">'
@@ -216,7 +213,7 @@ $table = AdminTable::make(
                     <?php
                     $cardName = (string)($s['username'] ?? '');
                     $letter = htmlspecialchars(mb_strtoupper(mb_substr($cardName !== '' ? $cardName : '?', 0, 1)));
-                    $bustUrl = $cardName !== '' ? 'https://nmsr.nickac.dev/bust/' . rawurlencode($cardName) : '';
+                    $bustUrl = $cardName !== '' ? avatar_url($player['avatar'] ?? $card['avatar'] ?? null, $cardName) : '';
                     if ($bustUrl !== ''): ?>
                         <img class="player-av player-av--lg" src="<?= htmlspecialchars($bustUrl) ?>" alt="" loading="lazy"
                              onerror="this.style.display='none';this.nextElementSibling.style.display='inline-flex';">

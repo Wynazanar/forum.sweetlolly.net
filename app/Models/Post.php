@@ -287,4 +287,125 @@ class Post extends Model
         );
         return true;
     }
+
+    public function countByUser(int $userId): int
+    {
+        $row = $this->findOne(
+            "SELECT COUNT(*) AS c FROM posts
+             WHERE user_id = ?
+               AND COALESCE(status, 'published') = 'published'",
+            [$userId]
+        );
+        return (int)($row['c'] ?? 0);
+    }
+
+    /**
+     * Сообщения пользователя (не черновики).
+     * @return array{items: array, total: int, page: int, pages: int}
+     */
+    public function findByUser(int $userId, int $page = 1, int $perPage = 12): array
+    {
+        $page = max(1, $page);
+        $perPage = max(1, min(50, $perPage));
+        $offset = ($page - 1) * $perPage;
+
+        $totalRow = $this->findOne(
+            "SELECT COUNT(*) AS c FROM posts p
+             JOIN threads t ON t.id = p.thread_id
+             WHERE p.user_id = ?
+               AND COALESCE(p.status, 'published') = 'published'
+               AND COALESCE(t.status, 'published') = 'published'
+               AND COALESCE(t.is_hidden, 0) = 0",
+            [$userId]
+        );
+        $total = (int)($totalRow['c'] ?? 0);
+        $pages = max(1, (int)ceil($total / $perPage));
+
+        $items = $this->findMany(
+            "SELECT p.id, p.content, p.created_at, p.thread_id,
+                    t.title AS thread_title, t.slug AS thread_slug,
+                    c.title AS category_title, c.slug AS category_slug
+             FROM posts p
+             JOIN threads t ON t.id = p.thread_id
+             JOIN categories c ON c.id = t.category_id
+             WHERE p.user_id = ?
+               AND COALESCE(p.status, 'published') = 'published'
+               AND COALESCE(t.status, 'published') = 'published'
+               AND COALESCE(t.is_hidden, 0) = 0
+             ORDER BY p.created_at DESC
+             LIMIT ? OFFSET ?",
+            [$userId, $perPage, $offset]
+        );
+
+        foreach ($items as &$it) {
+            $plain = trim(strip_tags((string)($it['content'] ?? '')));
+            $it['excerpt'] = mb_strlen($plain) > 160 ? mb_substr($plain, 0, 157) . '…' : $plain;
+        }
+        unset($it);
+
+        return [
+            'items' => $items,
+            'total' => $total,
+            'page'  => $page,
+            'pages' => $pages,
+        ];
+    }
+
+    /**
+     * Лента активности: создание тем + ответы.
+     * Первый пост темы помечается как type=thread.
+     * @return array{items: array, total: int}
+     */
+    public function findActivityByUser(int $userId, int $page = 1, int $limit = 40): array
+    {
+        $limit = max(1, min(100, $limit));
+
+        $rows = $this->findMany(
+            "SELECT p.id, p.content, p.created_at, p.thread_id, p.reply_to_post_id,
+                    t.title AS thread_title, t.slug AS thread_slug, t.user_id AS thread_author_id,
+                    c.title AS category_title, c.slug AS category_slug,
+                    (
+                        SELECT MIN(p2.id) FROM posts p2
+                        WHERE p2.thread_id = p.thread_id
+                          AND COALESCE(p2.status, 'published') = 'published'
+                    ) AS first_post_id
+             FROM posts p
+             JOIN threads t ON t.id = p.thread_id
+             JOIN categories c ON c.id = t.category_id
+             WHERE p.user_id = ?
+               AND COALESCE(p.status, 'published') = 'published'
+               AND COALESCE(t.status, 'published') = 'published'
+               AND COALESCE(t.is_hidden, 0) = 0
+             ORDER BY p.created_at DESC
+             LIMIT ?",
+            [$userId, $limit]
+        );
+
+        $items = [];
+        foreach ($rows as $r) {
+            $isFirst = (int)($r['first_post_id'] ?? 0) === (int)$r['id']
+                && (int)($r['thread_author_id'] ?? 0) === $userId;
+
+            $plain = trim(strip_tags((string)($r['content'] ?? '')));
+            $excerpt = mb_strlen($plain) > 180 ? mb_substr($plain, 0, 177) . '…' : $plain;
+
+            $items[] = [
+                'type'           => $isFirst ? 'thread' : 'post',
+                'post_id'        => (int)$r['id'],
+                'thread_id'      => (int)$r['thread_id'],
+                'thread_title'   => $r['thread_title'] ?? '',
+                'thread_slug'    => $r['thread_slug'] ?? '',
+                'category_title' => $r['category_title'] ?? '',
+                'category_slug'  => $r['category_slug'] ?? '',
+                'excerpt'        => $excerpt,
+                'created_at'     => $r['created_at'] ?? null,
+                'is_reply'       => !empty($r['reply_to_post_id']),
+            ];
+        }
+
+        return [
+            'items' => $items,
+            'total' => count($items),
+        ];
+    }
 }

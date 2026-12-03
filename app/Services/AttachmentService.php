@@ -90,6 +90,41 @@ class AttachmentService
         $targetId = (int)($opts['target_id'] ?? 0);
         $userId = (int)($opts['user_id'] ?? 0);
 
+        $this->ensureHashColumn();
+        $hash = hash_file('sha256', $tmp) ?: null;
+
+        // Дедуп: один файл на диске при том же содержимом
+        if ($hash) {
+            $existing = $this->model->findByHash($hash);
+            if ($existing && is_file($this->absolutePath($existing))) {
+                $id = $this->model->create([
+                    'target_type'    => $type,
+                    'target_id'      => $targetId,
+                    'field_key'      => $opts['field_key'] ?? null,
+                    'user_id'        => $userId,
+                    'original_name'  => $original,
+                    'stored_name'    => $existing['stored_name'],
+                    'path'           => $existing['path'],
+                    'size'           => (int)$existing['size'],
+                    'mime_type'      => $existing['mime_type'],
+                    'meta'           => ['content_hash' => $hash, 'dedup' => true],
+                    'content_hash'   => $hash,
+                ]);
+                return [
+                    'ok' => true,
+                    'id' => $id,
+                    'meta' => [
+                        'attachment_id' => $id,
+                        'url' => $existing['path'],
+                        'name' => $original,
+                        'mime' => $existing['mime_type'],
+                        'size' => (int)$existing['size'],
+                        'dedup' => true,
+                    ],
+                ];
+            }
+        }
+
         $subdir = $type . '/' . date('Y/m');
         $root = $this->uploadRoot();
         $dir = $root . '/' . $subdir;
@@ -115,6 +150,8 @@ class AttachmentService
             'path'          => $publicPath,
             'size'          => $size,
             'mime_type'     => $mime,
+            'meta'          => $hash ? ['content_hash' => $hash] : null,
+            'content_hash'  => $hash,
         ]);
 
         return [
@@ -159,5 +196,78 @@ class AttachmentService
     {
         $name = preg_replace('~[^a-zA-Z0-9._-]+~', '_', $name) ?? 'file';
         return mb_substr($name, 0, 120);
+    }
+
+    private function ensureHashColumn(): void
+    {
+        static $done = false;
+        if ($done) return;
+        $done = true;
+        try {
+            $row = $this->model->findOne("SHOW COLUMNS FROM attachments LIKE 'content_hash'");
+            if (!$row) {
+                $this->model->execute("ALTER TABLE attachments ADD COLUMN content_hash CHAR(64) NULL, ADD INDEX idx_att_hash (content_hash)");
+            }
+        } catch (\Throwable $e) {
+        }
+    }
+
+    /**
+     * Удалить записи/файлы, на которые нет ссылок в content_blocks и старше $hours.
+     * Не трогает файлы, на которые ссылается другая запись с тем же path.
+     */
+    public function purgeOrphans(int $hours = 24, int $limit = 200): int
+    {
+        $this->ensureHashColumn();
+        $rows = $this->model->findMany(
+            "SELECT * FROM attachments
+             WHERE created_at < (NOW() - INTERVAL ? HOUR)
+             ORDER BY id ASC
+             LIMIT ?",
+            [$hours, $limit]
+        );
+        $deleted = 0;
+        foreach ($rows as $row) {
+            $id = (int)$row['id'];
+            if ($this->isReferenced($id)) {
+                continue;
+            }
+            $path = $this->absolutePath($row);
+            // другие записи с тем же path?
+            $siblings = $this->model->findMany(
+                'SELECT id FROM attachments WHERE path = ? AND id != ?',
+                [$row['path'], $id]
+            );
+            $this->model->deleteById($id);
+            if (!$siblings && is_file($path)) {
+                @unlink($path);
+            }
+            $deleted++;
+        }
+        return $deleted;
+    }
+
+    private function isReferenced(int $attachmentId): bool
+    {
+        // posts.content_blocks JSON contains attachment_id
+        $row = $this->model->findOne(
+            "SELECT id FROM posts
+             WHERE content_blocks IS NOT NULL
+               AND content_blocks LIKE ?
+             LIMIT 1",
+            ['%"attachment_id":' . $attachmentId . '%']
+        );
+        if ($row) {
+            return true;
+        }
+        // also string form
+        $row = $this->model->findOne(
+            "SELECT id FROM posts
+             WHERE content_blocks IS NOT NULL
+               AND content_blocks LIKE ?
+             LIMIT 1",
+            ['%"attachment_id": ' . $attachmentId . '%']
+        );
+        return (bool)$row;
     }
 }

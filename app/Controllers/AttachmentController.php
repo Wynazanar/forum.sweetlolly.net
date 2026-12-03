@@ -107,6 +107,14 @@ class AttachmentController extends Controller
             $url = url(ltrim($path, '/'));
         }
 
+        // редко чистим осиротевшие загрузки (не в content_blocks, старше 24ч)
+        try {
+            if (random_int(1, 10) === 1) {
+                $service->purgeOrphans(24, 50);
+            }
+        } catch (\Throwable $e) {
+        }
+
         echo json_encode([
             'ok'            => true,
             'attachment_id' => (int)($result['id'] ?? $meta['attachment_id'] ?? 0),
@@ -115,6 +123,7 @@ class AttachmentController extends Controller
             'name'          => $meta['name'] ?? '',
             'size'          => $meta['size'] ?? 0,
             'mime'          => $meta['mime'] ?? '',
+            'dedup'         => !empty($meta['dedup']),
         ], JSON_UNESCAPED_UNICODE);
         exit;
     }

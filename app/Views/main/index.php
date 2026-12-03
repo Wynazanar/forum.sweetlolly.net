@@ -13,12 +13,7 @@ $fmtDate = static function (?string $dt): string {
     return $t ? date('d.m, H:i', $t) : '';
 };
 
-$avatarUrl = static function (?string $avatar, string $nick): string {
-    if ($avatar) {
-        return str_starts_with($avatar, 'http') ? $avatar : url(ltrim($avatar, '/'));
-    }
-    return 'https://nmsr.nickac.dev/bust/' . rawurlencode($nick ?: 'player');
-};
+$avatarUrl = static fn(?string $avatar, string $nick): string => avatar_url($avatar, $nick ?: 'player');
 ?>
 <link rel="stylesheet" href="<?= asset('styles/home.css') ?>">
 

@@ -224,6 +224,25 @@ class ThreadController extends Controller
             try {
                 $fromName = (string)(AuthService::user()['username'] ?? 'Игрок');
                 $title = (string)($thread['title'] ?? '');
+                try {
+                    $plainForMention = $plain ?? '';
+                    if ($plainForMention === '' && !empty($blocks)) {
+                        foreach ($blocks as $b) {
+                            if (($b['type'] ?? '') === 'text') {
+                                $plainForMention .= ($b['md'] ?? '') . "\n";
+                            }
+                        }
+                    }
+                    (new \App\Services\MentionService())->notifyFromPlain(
+                        trim($plainForMention),
+                        $uid,
+                        (string)(AuthService::user()['username'] ?? ''),
+                        '/forums/' . rawurlencode((string)($thread['slug'] ?? '')),
+                        (string)($thread['title'] ?? '')
+                    );
+                } catch (\Throwable $e) {
+                }
+
                 $subs = (new ThreadSubscription())->subscriberIds((int)$thread['id'], $uid);
                 if ($subs) {
                     (new NotificationService())->threadNewPost(
@@ -535,6 +554,135 @@ class ThreadController extends Controller
     /**
      * GET /forums/new — форма создания темы (игроки)
      */
+
+    /**
+     * GET /forums/:thread/edit-thread — редактирование своей темы / черновика
+     */
+    public function editForm(array $params = [])
+    {
+        if (!AuthService::check()) {
+            header('Location: ' . url('/login'));
+            exit;
+        }
+        $slug = urldecode($params['thread'] ?? '');
+        $threadModel = new Thread();
+        $thread = $threadModel->findBySlug($slug);
+        if (!$thread) {
+            return $this->error(404);
+        }
+        $uid = (int)AuthService::user()['id'];
+        $isOwner = $uid === (int)$thread['user_id'];
+        $canMod = AuthService::can('lock_thread') || AuthService::hasRole('admin');
+        if (!$isOwner && !$canMod) {
+            return $this->error(403);
+        }
+
+        $first = (new Post())->findFirstByThreadId((int)$thread['id']);
+        $content = '';
+        if ($first) {
+            $blocks = $first['content_blocks'] ?? null;
+            if (is_string($blocks)) {
+                $blocks = json_decode($blocks, true) ?: [];
+            }
+            if (is_array($blocks)) {
+                foreach ($blocks as $b) {
+                    if (($b['type'] ?? '') === 'text') {
+                        $content .= ($b['md'] ?? '') . "\n\n";
+                    }
+                }
+            }
+            if (trim($content) === '') {
+                $content = (string)($first['content'] ?? '');
+            }
+        }
+
+        $svc = new ThreadService();
+        $this->title = 'Редактирование темы | SweetLolly';
+        return $this->render('thread/create', [
+            'categories'   => $svc->categoryOptions(),
+            'sectionsMap'  => $svc->sectionOptionsByCategory(),
+            'sectionsFlat' => $svc->sectionOptionsFlat(),
+            'preSection'   => '',
+            'errors'       => [],
+            'old'          => [
+                'title' => (string)($thread['title'] ?? ''),
+                'section_id' => (int)($thread['category_id'] ?? 0),
+                'content' => trim($content),
+                'subscribe' => 0,
+            ],
+            'user'         => AuthService::user(),
+            'csrf'         => $_SESSION['csrf_token'] ?? '',
+            'editMode'     => true,
+            'editThread'   => $thread,
+            'editSlug'     => $slug,
+        ]);
+    }
+
+    /**
+     * POST /forums/:thread/edit-thread
+     */
+    public function updateThread(array $params = [])
+    {
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !AuthService::check()) {
+            header('Location: ' . url('/'));
+            exit;
+        }
+        $slug = urldecode($params['thread'] ?? '');
+        $threadModel = new Thread();
+        $thread = $threadModel->findBySlug($slug);
+        if (!$thread) {
+            return $this->error(404);
+        }
+        $uid = (int)AuthService::user()['id'];
+        $isOwner = $uid === (int)$thread['user_id'];
+        $canMod = AuthService::can('lock_thread') || AuthService::hasRole('admin');
+        if (!$isOwner && !$canMod) {
+            return $this->error(403);
+        }
+
+        $svc = new ThreadService();
+        $input = [
+            'title'          => $_POST['title'] ?? '',
+            'section_id'     => (int)($_POST['section_id'] ?? 0),
+            'content_blocks' => $_POST['content_blocks'] ?? null,
+            'content'        => $_POST['content'] ?? '',
+            'action'         => $_POST['action'] ?? 'publish',
+        ];
+        $result = $svc->update((int)$thread['id'], $input);
+        if (empty($result['ok'])) {
+            $firstContent = (string)($input['content'] ?? '');
+            $this->title = 'Редактирование темы | SweetLolly';
+            return $this->render('thread/create', [
+                'categories'   => $svc->categoryOptions(),
+                'sectionsMap'  => $svc->sectionOptionsByCategory(),
+                'sectionsFlat' => $svc->sectionOptionsFlat(),
+                'preSection'   => '',
+                'errors'       => $result['errors'] ?? ['form' => 'Ошибка'],
+                'old'          => [
+                    'title' => (string)$input['title'],
+                    'section_id' => (int)$input['section_id'],
+                    'content' => $firstContent,
+                    'subscribe' => 0,
+                ],
+                'user'         => AuthService::user(),
+                'csrf'         => $_SESSION['csrf_token'] ?? '',
+                'editMode'     => true,
+                'editThread'   => $thread,
+                'editSlug'     => $slug,
+            ]);
+        }
+
+        $fresh = $threadModel->findById((int)$thread['id']);
+        $newSlug = (string)($fresh['slug'] ?? $slug);
+        $status = (string)($fresh['status'] ?? 'published');
+        if ($status === 'draft') {
+            header('Location: ' . url('/my/threads') . '?status=draft&ok=saved');
+            exit;
+        }
+        header('Location: ' . url('/forums/' . rawurlencode($newSlug)));
+        exit;
+    }
+
     public function createForm(array $params = [])
     {
         if (!AuthService::check()) {
@@ -630,9 +778,21 @@ class ThreadController extends Controller
             }
         }
 
+        try {
+            $plainM = (string)($input['content'] ?? '');
+            (new \App\Services\MentionService())->notifyFromPlain(
+                $plainM,
+                (int)AuthService::user()['id'],
+                (string)(AuthService::user()['username'] ?? ''),
+                '/forums/' . rawurlencode((string)$slug),
+                (string)($input['title'] ?? '')
+            );
+        } catch (\Throwable $e) {
+        }
+
         $status = $result['status'] ?? 'published';
         if ($status === 'draft') {
-            header('Location: ' . url('/forums/new') . '?saved=draft');
+            header('Location: ' . url('/my/threads') . '?status=draft&ok=saved');
             exit;
         }
         if ($status === 'pending') {
